@@ -30,14 +30,14 @@ final class BlockLevel
      */
     public function blocks(): ListType
     {
-        $union = $this->level < $this->depth ? $this->registry->union($this->level + 1) : null;
+        $union = $this->level < $this->depth ? $this->registry->union($this->level + 1, $this->depth) : null;
         if (is_null($union)) {
             $this->exceeded = true;
 
             return Json::list(Json::any());
         }
 
-        return Json::list($union);
+        return new BlocksType($this->registry->name(), $this->depth - $this->level, $union);
     }
 
     /**

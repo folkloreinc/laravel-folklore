@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-11-03
 - Implements: [0009](0009-pages-and-blocks.md) (blocks in the page's JSON, type registry)
+- Amended by: [0026](0026-blocks-in-other-models.md) (blocks of other models)
 - Amends: [0022](0022-page-fields.md) (storage of the `Blocks` field)
 
 ## Context
@@ -26,6 +27,6 @@
 
 - A site declares its block types once, in `site.pages.blocks.types`, with their entity classes and schemas, instead of `$entitiesByType` on a `Block` model.
 - A block entity that read its model (`$this->model->handle`) reads its data (`$this->handle()`, `$this->data`).
-- A site that queried blocks on their own, or attached blocks to models other than pages, keeps those rows: `folklore:upgrade --check` lists them, and they aren't converted.
+- A site that queried blocks on their own keeps those rows. A site that attached blocks to models other than pages declares where they go, and `folklore:upgrade` converts them too ([0026](0026-blocks-in-other-models.md)); `folklore:upgrade --check` lists what it doesn't cover.
 - Saving a page is one write; reading it needs no join, and its references resolve in one query per key for a whole list of pages (`withJsonReferences()`).
 - The ids of converted blocks are their former row ids, as strings, so that anchors and links stay valid; new blocks get a ULID.

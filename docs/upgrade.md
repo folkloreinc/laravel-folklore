@@ -33,7 +33,7 @@ It reads the site's code as text (`app`, `config`, `routes`, `resources/views`, 
 | Panneau contracts | Site code that uses `Panneau\Contracts\ResourceItem` or `Repository`, which Folklore's entities and repositories no longer implement, the site's contracts that extend them included, and the `use` statements of them that the Rector set leaves unused |
 | JSON references in the code | Models that replace the `JsonDataCast` of their Folklore model with a plain `json` cast, and code that writes `scheme://id` references itself (`'media://'.$id`). As info: code with the key in a variable (`$key.'://'.$id`), which may build URLs, and the `sync()` calls of that code and of the classes that use it or extend it |
 | Stored JSON references | For each JSON column, the paths and keys of its references (`data.gallery.* → medias:// (12)`): those of a column without `JsonDataCast` are to declare. Keys that aren't mapped, and keys whose identifiers match nothing in the model they map to, such as `media://12` written by id where 2.0 reads `media://` by uid. `medias://` references without `site.medias.reference_key` set to `medias`. Before the mediatheque is upgraded, its media table has no `uid`: the check says to upgrade it first, and reports integer identifiers under `media://` as breaking without looking them up |
-| Block data | The rows of `blocks_pivot`, which 2.0 stores in the page's JSON, and `folklore:upgrade` converts |
+| Block data | The rows of `blocks_pivot` by owner type, and whether `folklore:upgrade` converts them (the pages, and the models that declare blocks, [below](#blocks-of-other-models)); the references to blocks outside the paths it converts; the orphans (no row in `blocks_pivot`, no reference); the references to blocks that don't exist, and the rows of `blocks_pivot` to an owner or a block that doesn't exist; the blocks shared by several records, by the references (breaking: the conversion would copy them) or by the pivot; the deepest nesting of each path against the depth of its set; the types without a class in their set, and the keys stored for each type; the other tables whose morph type is a block. As info, when `blocks` and `blocks_pivot` can be dropped |
 | Medias | `Folklore\Mediatheque\Support\Traits\HasMedias`: deprecated where the installed mediatheque keeps it as an alias (2.0.0-alpha.11 and later), breaking otherwise. Image sizes that would change URL, with no `Route::image()` to serve them (to do: `site.medias.image_urls`). `image.sizes` filters, `new ImageSize()` with filters, `setFilters()`, `getMetadatas()`, `new Medias($typeFactory)`. `MediaResource` with `site.medias.resource` set to `canonical`, and its subclasses that override `toArray($request)` without types or call the entity through the resource |
 | JSON declarations | The models that declare their JSON data with `getJsonDataRelations()` or `getJsonDataColumnExtract()`: those that `folklore:upgrade --schemas` converts, with the TODOs it writes, and those it leaves, with why. As info, how many convert. The repositories that declare `$jsonAttributeFillable`, which keeps the 1.x fill, and, as info, those of converted models that don't, which fill them with `JsonData::fill()` |
 | Deprecated API | `JsonDataCast::macro()`, `$jsonAttributeName`, `setGlobalQuery()` |
@@ -44,7 +44,7 @@ It reads the site as `--check` does (`--path`, `--model`, `--limit`), says what 
 
 - **`config/site.php`:** turns on each module the site uses, as `--check` finds them, unless it is on. A module whose packages are missing stays off, since the site wouldn't boot: require them, and run it again. Sets `medias.reference_key` to `medias` when the JSON columns store `medias://` references. Sets `medias.image_urls` to `legacy` when the site uses the medias module and serves its images at 1.x URLs only (no `Route::image()`). It edits the site's file in place, keeping its comments and layout, and starts from the package's `config/site.php` when the site has none. A value that isn't a literal (`'medias' => env('FOLKLORE_MEDIAS', false)`), or a key under a value that isn't an array literal (`'modules' => $modules`), is the site's: the command leaves it, and says what to set. `medias.resource` is `legacy` by default, so the command leaves it.
 - **`medias_pivot`:** 1.x synced the media of JSON references to the mediatheque's pivot without a handle, and 2.0 syncs them under the `json` handle. For each row of the models whose JSON data 2.0 syncs to media (cast with `JsonDataCast`, with laravel-mediatheque 2's `HasMedias`, and a `medias` relation declared in `getJsonDataRelations()` or a schema, without its own `sync`), the command syncs the media that the row's JSON references under the `json` handle, then removes the rows without a handle of those media. A media attached without a handle by other code stays, and so do the rows of a model that replaces the cast with a plain `json` cast, which its own code syncs. The pages module's `Page` and `Block` are read too when the site uses the module.
-- **Pages** (with the pages module on): each `blocks://` reference of a page's `blocks`, at every level, becomes the block's object, from its row of `blocks`: its id as a string, its `type`, its `handle` and its data ([decisions/0023](decisions/0023-blocks-in-the-page.md)). `parent://` references become `page://`. Then the page's relations are synced, so the media of its blocks are the page's, under the `json` handle. A reference to a block that doesn't exist is left out; the rows of `blocks_pivot` of blocks that no page's data references, or of other models, are listed and stay. It writes the rows without model events, then syncs them. Keep `blocks` and `blocks_pivot` until it has run on every database; then drop them.
+- **Blocks** (with the pages module on, or models that declare blocks): each `block://` or `blocks://` reference of the blocks of the pages (`data.blocks`) and of the models that declare blocks ([Blocks of other models](#blocks-of-other-models)), at every level, becomes the block's object, from its row of `blocks`: its id as a string, its `type`, its `handle` and its data ([decisions/0023](decisions/0023-blocks-in-the-page.md), [0026](decisions/0026-blocks-in-other-models.md)). A page's `parent://` references become `page://`. Soft-deleted records are converted too. Then the relations of each record are synced, so the media of its blocks are the record's, under the `json` handle. A reference to a block that doesn't exist is left out. `--dry-run` counts by model and by path: the records, the blocks, the missing references, and the rows of `blocks_pivot` that stay, by owner type. A block referenced more than once would be copied into each record: the command reports it and doesn't convert the blocks, unless it is given `--copy-shared-blocks`. It writes the rows without model events, then syncs them. Keep `blocks` and `blocks_pivot` until every model is converted on every database: `folklore:upgrade --check` says when they can be dropped.
 
 ## The Rector rules
 
@@ -217,6 +217,43 @@ public function jsonDataSchema(string $attribute): ?ObjectType
     ])->additional(false);
 }
 ```
+
+### Blocks of other models
+
+A 1.1 site can attach blocks to any model through `blocks_pivot`. Since 2.0.0-alpha.18, their blocks go into the model's JSON as a page's do ([decisions/0026](decisions/0026-blocks-in-other-models.md)):
+
+1. **Declare where they go.** The models without a schema yet declare the paths of their blocks in `site.blocks.models`, with the attribute and a `*` for each item of a list; a model with a schema declares them with `Json::blocks()`, and both add up. A path takes the pages' types unless it names another set:
+
+   ```php
+   // config/site.php
+   'blocks' => [
+       'sets' => [
+           'articles' => ['types' => ['quote' => App\Entities\Blocks\Quote::class], 'depth' => 2],
+       ],
+       'models' => [
+           App\Models\Article::class => ['data.blocks', 'data.sections.*.blocks'],
+           App\Models\Project::class => ['data.blocks' => 'articles'],
+       ],
+   ],
+   ```
+
+   ```php
+   // A model with a schema
+   'blocks' => Json::blocks('articles'),
+   'sections' => Json::list(Json::object(['title' => Json::string(), 'blocks' => Json::blocks('articles')])),
+   ```
+
+2. **Check.** `php artisan folklore:upgrade --check` lists the rows of `blocks_pivot` by owner type, and those that no declared model covers: declare them, or accept to lose them. Fix the shared blocks, or plan `--copy-shared-blocks`. Raise the depth of a set, and add a class for each type, where it says so.
+3. **Convert.** `php artisan folklore:upgrade --dry-run`, compared with a count made by hand, then `php artisan folklore:upgrade`, on every database.
+4. **Give ids.** The repository of each model with blocks uses `Folklore\Repositories\Concerns\GivesBlockIds`, as the pages repository does, and its entities read their blocks with `BlockRegistry::of('articles')->toEntities(...)`.
+5. **Drop the tables** once `folklore:upgrade --check` says that `blocks` and `blocks_pivot` can be dropped, on every database.
+
+| 1.x, and 2.0 up to alpha.17 | 2.0 |
+|---|---|
+| `$model->blocks()`, a `morphToMany` through `blocks_pivot` | The blocks' objects at the model's paths, read with `BlockRegistry::of($set)->toEntities()` |
+| One set of types, `site.pages.blocks.types`, with the pages module | Named sets in `site.blocks.sets`, beside the pages' set, with or without the pages module |
+| `Json::list(app(BlockRegistry::class)->union() ?? Json::any())` | `Json::blocks()`, `Json::blocks('articles', depth: 2)` |
+| Ids given by the pages repository only | `GivesBlockIds` in any repository |
 
 ### JSON data
 

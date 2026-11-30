@@ -43,6 +43,7 @@ use Folklore\Models\Media;
 use Folklore\Models\MediaFile;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockRegistry;
+use Folklore\Pages\BlocksType;
 use Folklore\Panneau\PanneauServiceProvider;
 use Folklore\Repositories\Blocks;
 use Folklore\Repositories\Medias;
@@ -228,6 +229,10 @@ class ServiceProvider extends BaseServiceProvider
             JsonData::syncUsing(Closure::fromCallable($mediaUsages), Closure::fromCallable([$mediaUsages, 'synced']));
         }
 
+        // Json::blocks(): a list of the blocks of a set of types, the pages' by default
+        // (docs/decisions/0026)
+        Json::macro('blocks', fn (?string $set = null, ?int $depth = null): BlocksType => BlockRegistry::of($set)->listSchema($depth));
+
         if ($this->moduleEnabled('pages')) {
             JsonReferencesRewriteCommand::discoverUsing(fn () => [Page::class, Block::class]);
         }
@@ -249,9 +254,10 @@ class ServiceProvider extends BaseServiceProvider
             );
         }
 
-        if ($this->moduleEnabled('pages')) {
-            $this->app->singleton(BlockRegistry::class);
+        // The sets of block types, of the pages and of the site's other models
+        $this->app->singleton(BlockRegistry::class);
 
+        if ($this->moduleEnabled('pages')) {
             $this->app->bind(
                 Contracts\Repositories\Pages::class,
                 Pages::class

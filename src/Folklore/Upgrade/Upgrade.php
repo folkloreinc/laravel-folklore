@@ -4,8 +4,7 @@ namespace Folklore\Upgrade;
 
 use Folklore\Eloquent\MediaUsagesSync;
 use Folklore\JsonData\JsonDataCast;
-use Folklore\Models\Block;
-use Folklore\Models\Page;
+use Folklore\Pages\BlockPaths;
 use Folklore\ServiceProvider;
 use Folklore\Upgrade\Checks\BlocksCheck;
 use Folklore\Upgrade\Checks\MediasCheck;
@@ -60,11 +59,20 @@ class Upgrade
             foreach ((new BlocksCheck)->check($site) as $finding) {
                 $notes[] = $finding;
             }
-        } elseif ($blocks->left > 0) {
-            $notes[] = Finding::todo(
-                "{$blocks->left} rows of `blocks_pivot` link blocks that no page's data references, or blocks of other models: they aren't converted.",
-                'Put the blocks of other models in their own JSON, then drop `blocks` and `blocks_pivot` (decisions/0023).',
-            );
+        } else {
+            if ($blocks->left > 0) {
+                $notes[] = Finding::todo(
+                    "{$blocks->left} rows of `blocks_pivot` link blocks that no converted record references, or blocks of models that don't declare blocks: they aren't converted, and `blocks` and `blocks_pivot` stay.",
+                    'Declare the paths of the blocks of these models in `site.blocks.models`, or `Json::blocks()` in their schema, then run `folklore:upgrade` again; `folklore:upgrade --check` details them (decisions/0026).',
+                    array_map(fn (string $type, int $count) => "{$type}: {$count} rows", array_keys($blocks->leftByOwner), $blocks->leftByOwner),
+                );
+            }
+            if (count($blocks->shared) > 0) {
+                $notes[] = Finding::breaking(
+                    SharedBlocks::of($blocks->shared)->getMessage(),
+                    'Without `--copy-shared-blocks`, the blocks are not converted.',
+                );
+            }
         }
 
         return new UpgradePlan($config, $rows, $notes, $blocks);
@@ -292,81 +300,155 @@ class Upgrade
     }
 
     /**
-     * Converts the data of the pages (decisions/0023): each `blocks://` reference of their
-     * blocks, at every level, becomes the block's object, from its row of `blocks` (its id,
-     * as a string, its type, its handle and its data), and `parent://` becomes `page://`.
-     * Then the relations of each page are synced: the media of its blocks, under the `json`
-     * handle. Without `$write`, only counts. Null without the pages module or its table.
+     * Converts the JSON of the models that hold blocks (decisions/0023, 0026): the pages
+     * model, those of `site.blocks.models` and the site's models whose schema declares
+     * `Json::blocks()`. Each `block://` or `blocks://` reference at their paths, at every
+     * level, becomes the block's object, from its row of `blocks` (its id, as a string, its
+     * type, its handle and its data), and a page's `parent://` becomes `page://`. Soft-deleted
+     * records are converted too. Then the relations of each record are synced: the media of
+     * its blocks, under the `json` handle. Without `$write`, only counts.
+     *
+     * A block referenced more than once would be copied into each record: with `$write`,
+     * it refuses (`SharedBlocks`) unless `$copyShared`. Null when no model holds blocks.
+     *
+     * @throws SharedBlocks
      */
-    public function convertBlocks(Site $site, bool $write): ?BlocksConversion
+    public function convertBlocks(Site $site, bool $write, bool $copyShared = false): ?BlocksConversion
     {
-        if (! $site->config->get('site.modules.pages', false)) {
+        $owners = BlockOwner::all($site);
+        if (count($owners) === 0) {
             return null;
         }
-        $class = Page::pageModel();
-        $model = new $class;
-        $connection = $model->getConnection();
-        $schema = $connection->getSchemaBuilder();
-        if (! $schema->hasTable($model->getTable())) {
-            return null;
+        if ($write && ! $copyShared) {
+            $shared = $this->convertBlocks($site, false)->shared ?? [];
+            if (count($shared) > 0) {
+                throw SharedBlocks::of($shared);
+            }
         }
-        $withBlocks = $schema->hasTable('blocks');
 
-        $counts = ['pages' => 0, 'blocks' => 0, 'parents' => 0, 'missing' => 0];
+        $conversions = [];
         $referenced = [];
+        $tables = ['blocks'];
+        $connection = null;
+        foreach ($owners as $owner) {
+            $model = new $owner->model;
+            $ownerConnection = $model->getConnection();
+            $schema = $ownerConnection->getSchemaBuilder();
+            if (! $schema->hasTable($model->getTable())) {
+                continue;
+            }
+            $connection ??= $ownerConnection;
+            $tables[] = $model->getTable();
+            $conversions[] = $this->convertModelBlocks($owner, $ownerConnection, $schema->hasTable('blocks'), $write, $referenced);
+        }
+        if (count($conversions) === 0 || is_null($connection)) {
+            return null;
+        }
+
+        $leftByOwner = [];
+        if ($connection->getSchemaBuilder()->hasTable('blocks_pivot')) {
+            // The rows of the converted blocks, under a model that holds blocks or a block
+            $tablesByType = [];
+            $connection->table('blocks_pivot')->select(['block_id', 'blockable_type'])->orderBy('block_id')->orderBy('blockable_type')->orderBy('blockable_id')->lazy(self::CHUNK)
+                ->each(function (object $row) use ($tables, $referenced, &$tablesByType, &$leftByOwner) {
+                    $type = is_string($row->blockable_type ?? null) ? $row->blockable_type : '';
+                    $id = $row->block_id ?? null;
+                    $table = $tablesByType[$type] ??= BlockOwner::morphTable($type) ?? '';
+                    if ((is_int($id) || is_string($id)) && isset($referenced[(int) $id]) && in_array($table, $tables, true)) {
+                        return;
+                    }
+                    $leftByOwner[$type] = ($leftByOwner[$type] ?? 0) + 1;
+                });
+            ksort($leftByOwner);
+        }
+
+        $pages = null;
+        foreach ($conversions as $conversion) {
+            if ($owners[0]->pages && $conversion->model === $owners[0]->model) {
+                $pages = $conversion;
+            }
+        }
+
+        return new BlocksConversion(
+            ($pages ?? $conversions[0])->model,
+            $pages->records ?? 0,
+            array_sum(array_map(fn (ModelBlocksConversion $conversion) => $conversion->blocks(), $conversions)),
+            array_sum(array_map(fn (ModelBlocksConversion $conversion) => $conversion->parents, $conversions)),
+            array_sum(array_map(fn (ModelBlocksConversion $conversion) => $conversion->missing(), $conversions)),
+            array_sum($leftByOwner),
+            $conversions,
+            $leftByOwner,
+            array_filter($referenced, fn (int $count) => $count > 1),
+        );
+    }
+
+    /**
+     * Converts the blocks of one model, in its raw rows, deleted ones included.
+     *
+     * @param  array<int, int>  $referenced  How many times each block is put into a record, by id.
+     */
+    protected function convertModelBlocks(BlockOwner $owner, ConnectionInterface $connection, bool $withBlocks, bool $write, array &$referenced): ModelBlocksConversion
+    {
+        $class = $owner->model;
+        $model = new $class;
         $key = $model->getKeyName();
-        $connection->table($model->getTable())->orderBy($key)->chunkById(self::CHUNK, function ($rows) use ($connection, $model, $class, $key, $write, $withBlocks, &$counts, &$referenced) {
+        $records = 0;
+        $parents = 0;
+        $counts = array_fill_keys(array_keys($owner->fullPaths()), ['blocks' => 0, 'missing' => 0]);
+
+        $connection->table($model->getTable())->orderBy($key)->chunkById(self::CHUNK, function ($rows) use ($owner, $connection, $model, $class, $key, $write, $withBlocks, &$counts, &$referenced, &$records, &$parents) {
             foreach ($rows as $row) {
-                $data = is_string($row->data ?? null) ? json_decode($row->data, true) : null;
-                if (! is_array($data)) {
+                $updates = [];
+                foreach ($owner->paths as $attribute => $paths) {
+                    $data = is_string($row->{$attribute} ?? null) ? json_decode($row->{$attribute}, true) : null;
+                    if (! is_array($data)) {
+                        continue;
+                    }
+                    $changed = false;
+                    if ($withBlocks) {
+                        foreach (array_keys($paths) as $path) {
+                            $pathCounts = &$counts[$attribute.'.'.$path];
+                            $data = BlockPaths::map($data, $path, function (array $blocks) use ($connection, &$pathCounts, &$referenced, &$changed): array {
+                                return $this->inlineBlocks($connection, $blocks, [], $pathCounts, $referenced, $changed);
+                            });
+                            unset($pathCounts);
+                        }
+                    }
+                    if ($owner->pages && $attribute === 'data' && is_string($data['parent'] ?? null) && preg_match('#^parent://(.+)$#', $data['parent'], $matches) === 1) {
+                        $data['parent'] = 'page://'.$matches[1];
+                        $parents++;
+                        $changed = true;
+                    }
+                    if ($changed) {
+                        $updates[$attribute] = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    }
+                }
+                if (count($updates) === 0) {
                     continue;
                 }
-                $changed = false;
-                if ($withBlocks && is_array($data['blocks'] ?? null)) {
-                    $data['blocks'] = $this->inlineBlocks($connection, $data['blocks'], [], $counts, $referenced, $changed);
-                }
-                if (is_string($data['parent'] ?? null) && preg_match('#^parent://(.+)$#', $data['parent'], $matches) === 1) {
-                    $data['parent'] = 'page://'.$matches[1];
-                    $counts['parents']++;
-                    $changed = true;
-                }
-                if (! $changed) {
-                    continue;
-                }
-                $counts['pages']++;
+                $records++;
                 if ($write) {
-                    $connection->table($model->getTable())->where($key, $row->{$key})->update([
-                        'data' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                    ]);
-                    $page = $class::query()->withoutGlobalScopes()->find($row->{$key});
-                    if ($page instanceof Model) {
-                        JsonDataCast::syncRelations($page);
+                    $connection->table($model->getTable())->where($key, $row->{$key})->update($updates);
+                    $record = $class::query()->withoutGlobalScopes()->find($row->{$key});
+                    if ($record instanceof Model) {
+                        JsonDataCast::syncRelations($record);
                     }
                 }
             }
         }, $key);
 
-        $left = 0;
-        if ($schema->hasTable('blocks_pivot')) {
-            // The rows of the converted blocks, under a page or a block
-            $owners = [$model->getMorphClass(), (new Block)->getMorphClass()];
-            $left = $connection->table('blocks_pivot')->count();
-            foreach (array_chunk(array_keys($referenced), 1000) as $ids) {
-                $left -= $connection->table('blocks_pivot')->whereIn('block_id', $ids)->whereIn('blockable_type', $owners)->count();
-            }
-        }
-
-        return new BlocksConversion($class, $counts['pages'], $counts['blocks'], $counts['parents'], $counts['missing'], max(0, $left));
+        return new ModelBlocksConversion($class, $records, $counts, $parents);
     }
 
     /**
-     * The blocks of a list, with each `blocks://` reference replaced by the block's object.
-     * A reference to a block that doesn't exist, or to one of its own parents, is left out.
+     * The blocks of a list, with each `block://` or `blocks://` reference replaced by the
+     * block's object. A reference to a block that doesn't exist, or to one of its own
+     * parents, is left out.
      *
      * @param  array<array-key, mixed>  $items
      * @param  list<int>  $ancestors
-     * @param  array{pages: int, blocks: int, parents: int, missing: int}  $counts
-     * @param  array<int, true>  $referenced
+     * @param  array{blocks: int, missing: int}  $counts
+     * @param  array<int, int>  $referenced  How many times each block is put into a record, by id; 0 for a block converted before.
      * @return list<mixed>
      */
     protected function inlineBlocks(ConnectionInterface $connection, array $items, array $ancestors, array &$counts, array &$referenced, bool &$changed): array
@@ -374,6 +456,11 @@ class Upgrade
         $blocks = [];
         foreach ($items as $item) {
             if (is_array($item)) {
+                // A block converted before: its row is covered, and isn't counted again
+                $converted = $item['id'] ?? null;
+                if ((is_int($converted) || (is_string($converted) && ctype_digit($converted))) && ! array_key_exists((int) $converted, $referenced)) {
+                    $referenced[(int) $converted] = 0;
+                }
                 if (is_array($item['blocks'] ?? null)) {
                     $item['blocks'] = $this->inlineBlocks($connection, $item['blocks'], $ancestors, $counts, $referenced, $changed);
                 }
@@ -381,14 +468,14 @@ class Upgrade
 
                 continue;
             }
-            if (! is_string($item) || preg_match('#^blocks?://(\d+)$#', $item, $matches) !== 1) {
+            $id = self::blockReference($item);
+            if (is_null($id)) {
                 $blocks[] = $item;
 
                 continue;
             }
 
             $changed = true;
-            $id = (int) $matches[1];
             $row = in_array($id, $ancestors, true) ? null : $connection->table('blocks')->where('id', $id)->first();
             if (is_null($row)) {
                 $counts['missing']++;
@@ -408,11 +495,19 @@ class Upgrade
                 $block['blocks'] = $this->inlineBlocks($connection, $block['blocks'], [...$ancestors, $id], $counts, $referenced, $changed);
             }
             $counts['blocks']++;
-            $referenced[$id] = true;
+            $referenced[$id] = ($referenced[$id] ?? 0) + 1;
             $blocks[] = $block;
         }
 
         return $blocks;
+    }
+
+    /**
+     * The id of the row of `blocks` that a value refers to (`block://12`, `blocks://12`).
+     */
+    public static function blockReference(mixed $value): ?int
+    {
+        return is_string($value) && preg_match('#^blocks?://(\d+)$#', $value, $matches) === 1 ? (int) $matches[1] : null;
     }
 
     /**

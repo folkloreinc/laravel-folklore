@@ -70,6 +70,26 @@ return [
         ],
     ],
 
+    // Blocks in the JSON of models other than pages (docs/decisions/0026), with or without
+    // the pages module.
+    'blocks' => [
+        // Other sets of block types, by name, each with the entity class of each type and
+        // its deepest level: a model declares a list of a set's blocks in its schema with
+        // `Json::blocks('articles')`. The pages' set is `pages.blocks`.
+        'sets' => [
+            // 'articles' => ['types' => ['text' => App\Entities\Blocks\Text::class], 'depth' => 2],
+        ],
+
+        // The paths of the blocks of models, with a `*` for each item of a list, which
+        // `folklore:upgrade` converts from rows of `blocks` and their repositories give ids
+        // to (`GivesBlockIds`), besides the lists of `Json::blocks()` in their schema: a
+        // list of paths, or the set of each path.
+        'models' => [
+            // App\Models\Article::class => ['data.blocks', 'data.sections.*.blocks'],
+            // App\Models\Project::class => ['data.blocks' => 'articles'],
+        ],
+    ],
+
     'modules' => [
         // Medias repository and entities, on laravel-mediatheque and laravel-image
         'medias' => false,

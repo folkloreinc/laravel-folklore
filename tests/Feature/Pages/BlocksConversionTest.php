@@ -116,7 +116,7 @@ class BlocksConversionTest extends JsonDataTestCase
         $this->assertSame('blocks://999', json_decode((string) DB::table('pages')->where('id', $ids['page'])->value('data'), true)['blocks'][2]);
 
         $this->artisan('folklore:upgrade', ['--force' => true])
-            ->expectsOutputToContain('Converted the data of 1 pages: 3 blocks put into their page, 1 parents as `page://`.')
+            ->expectsOutputToContain('Converted the data of 1 pages of `Folklore\\Models\\Page`: 3 blocks put into their record, 1 parents as `page://`.')
             ->assertSuccessful();
         $this->assertCount(2, json_decode((string) DB::table('pages')->where('id', $ids['page'])->value('data'), true)['blocks']);
     }

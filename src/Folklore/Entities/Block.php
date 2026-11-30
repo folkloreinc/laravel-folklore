@@ -9,16 +9,20 @@ use Folklore\JsonData\Schema\Json;
 use Folklore\JsonData\Schema\ObjectType;
 use Folklore\Pages\BlockLevel;
 use Folklore\Pages\BlockRegistry;
-use Illuminate\Container\Container;
 use Illuminate\Support\Collection;
 
 /**
- * A block of a page, read from its object in the page's JSON (docs/decisions/0023): its
+ * A block, read from its object in the JSON of a page or another model (docs/decisions/0023, 0026): its
  * `id`, `type` and `handle`, and its data, with its references resolved by the cast. The
  * class of a block type extends it and declares the schema of its data.
  */
 class Block implements BlockContract, DeclaresBlockSchema, HasBlocks
 {
+    /**
+     * The set of types of the block's own blocks: the set it was read from.
+     */
+    protected string $blockSet = BlockRegistry::PAGES;
+
     /**
      * @param  array<array-key, mixed>  $data  The block's object.
      */
@@ -62,12 +66,32 @@ class Block implements BlockContract, DeclaresBlockSchema, HasBlocks
     }
 
     /**
-     * The block's own blocks, as entities of their types.
+     * The block's own blocks, as entities of the types of its set.
      *
      * @return Collection<int, BlockContract>
      */
     public function blocks(): Collection
     {
-        return once(fn () => Container::getInstance()->make(BlockRegistry::class)->toEntities($this->data['blocks'] ?? []));
+        return once(fn () => BlockRegistry::of($this->blockSet)->toEntities($this->data['blocks'] ?? []));
+    }
+
+    /**
+     * The block, read from a set of types (`BlockRegistry::toEntity()` sets it): its own
+     * blocks are of the same set.
+     */
+    public function withBlockSet(string $set): static
+    {
+        $block = clone $this;
+        $block->blockSet = $set;
+
+        return $block;
+    }
+
+    /**
+     * The set of types the block was read from.
+     */
+    public function blockSet(): string
+    {
+        return $this->blockSet;
     }
 }

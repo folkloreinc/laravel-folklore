@@ -8,8 +8,8 @@ use Folklore\Contracts\Repositories\Pages as PagesRepositoryContract;
 use Folklore\Contracts\Repositories\SearchesEntities;
 use Folklore\JsonData\Contracts\LocaleResolver;
 use Folklore\Models\Page as PageModel;
-use Folklore\Pages\BlockRegistry;
 use Folklore\Repositories\Concerns\ChecksSlugs as ChecksSlugsConcern;
+use Folklore\Repositories\Concerns\GivesBlockIds;
 use Folklore\Repositories\Query\JsonPath;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Database\Query\Expression;
@@ -26,7 +26,7 @@ use Illuminate\Support\Arr;
  */
 class Pages extends Entities implements ChecksSlugs, PagesRepositoryContract, SearchesEntities
 {
-    use ChecksSlugsConcern;
+    use ChecksSlugsConcern, GivesBlockIds;
 
     protected $jsonAttributeFillable = '*';
 
@@ -148,18 +148,6 @@ class Pages extends Entities implements ChecksSlugs, PagesRepositoryContract, Se
         $locales = $container->bound(LocaleResolver::class) ? $container->make(LocaleResolver::class)->locales() : [];
 
         return count($locales) > 0 ? $locales : [(string) app()->getLocale()];
-    }
-
-    /**
-     * Saves the page with its blocks, each with an id.
-     */
-    protected function saveData($model, $data)
-    {
-        if (is_array($data['blocks'] ?? null)) {
-            $data['blocks'] = Container::getInstance()->make(BlockRegistry::class)->withIds($data['blocks']);
-        }
-
-        parent::saveData($model, $data);
     }
 
     /**

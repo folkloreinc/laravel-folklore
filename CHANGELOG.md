@@ -8,6 +8,22 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+Blocks in the JSON of models other than pages, converted by `folklore:upgrade` ([#194](https://github.com/folkloreinc/laravel-folklore/issues/194), [decisions/0026](docs/decisions/0026-blocks-in-other-models.md), [upgrade](docs/upgrade.md#blocks-of-other-models)). No breaking change since alpha.17.
+
+### Added
+
+- Named sets of block types, `site.blocks.sets` (each with its `types` and `depth`), beside the pages' set, `site.pages.blocks`: `BlockRegistry::of($set)` gives the registry of a set. The registry is bound without the pages module too.
+- `Json::blocks($set = 'pages', $depth = null)` and `BlockRegistry::listSchema()`: a list of the blocks of a set in any `jsonDataSchema()`, a `Folklore\Pages\BlocksType`. The page's schema uses it.
+- `site.blocks.models`: the paths of the blocks of models, with a `*` for each item of a list (`App\Models\Project::class => ['data.sections.*.blocks' => 'articles']`), for the models that don't declare them with `Json::blocks()`. `Folklore\Pages\BlockPaths::of($model)` gives the paths of a model from both.
+- `Folklore\Repositories\Concerns\GivesBlockIds`: a repository gives an id to each block without one at its model's paths, at every level, as the pages repository does, which uses it.
+- `folklore:upgrade` converts the `block://` and `blocks://` references of the blocks of every model that declares blocks, at every path and every level, soft-deleted records included, and syncs the media of their blocks to the record. `--dry-run` counts by model and by path, with the rows of `blocks_pivot` that stay by owner type. A block referenced more than once is reported, and the blocks aren't converted unless `--copy-shared-blocks` is given.
+- `folklore:upgrade --check` details the block data: `blocks_pivot` by owner type, with what the conversion covers; the references outside the converted paths; the orphans; the broken references and pivot rows; the shared blocks, by the references and by the pivot; the deepest nesting against the depth of the set; the types without a class and the keys stored per type; the other tables linked to blocks. It says that `blocks` and `blocks_pivot` can be dropped only once every block is in its owner's JSON.
+
+### Changed
+
+- A block entity reads its own blocks with the types of its set (`Block::blockSet()`), not with the pages': a container type of another set types its children.
+- The output of `folklore:upgrade` lists the blocks by model, under **Blocks** instead of **Pages**, and the rows of `blocks_pivot` of blocks that a converted record already holds are no longer counted as left on a second run.
+
 ## [2.0.0-alpha.17] - 2026-11-26
 
 ### Fixed

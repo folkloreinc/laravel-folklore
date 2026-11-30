@@ -15,7 +15,6 @@ use Folklore\Mediatheque\Concerns\HasMedias;
 use Folklore\Models\Concerns\SluggableWithFallback;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Support\Concerns\HasTypedEntity;
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -44,15 +43,13 @@ class Page extends Model implements HasJsonDataSchema, ToEntity
             return null;
         }
 
-        $blocks = Container::getInstance()->make(BlockRegistry::class)->union();
-
         return Json::object([
             'title' => Json::string()->translatable(),
             'description' => Json::string()->translatable(),
             'slug' => Json::string()->translatable(),
             'image' => self::media(),
             'parent' => Json::reference('page')->relation('parent'),
-            'blocks' => Json::list($blocks ?? Json::any()),
+            'blocks' => BlockRegistry::of()->listSchema(),
         ]);
     }
 
