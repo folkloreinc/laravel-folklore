@@ -2,6 +2,7 @@
 
 namespace Folklore\Console;
 
+use Folklore\Pages\InvalidBlockSchema;
 use Folklore\Upgrade\ConfigChange;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\IsolatedLoader;
@@ -9,6 +10,7 @@ use Folklore\Upgrade\JsonSchemaConversion;
 use Folklore\Upgrade\JsonSchemaConverter;
 use Folklore\Upgrade\MediaPivotRows;
 use Folklore\Upgrade\Severity;
+use Folklore\Upgrade\SharedBlocks;
 use Folklore\Upgrade\Site;
 use Folklore\Upgrade\Upgrade;
 use Folklore\Upgrade\UpgradeCheck;
@@ -25,7 +27,8 @@ use RuntimeException;
  * changes in 2.0, without writing anything. Without it, the command sets the site's
  * modules and media reference key in `config/site.php`, and replaces the rows of
  * `medias_pivot` that 1.x wrote without a handle for JSON data with rows under the
- * `json` handle; `--dry-run` says what it would do. `--schemas` converts the 1.x JSON
+ * `json` handle, and converts the blocks of `blocks` into the JSON of the models that hold
+ * them; `--dry-run` says what it would do. `--schemas` converts the 1.x JSON
  * declarations of the site's models to `jsonDataSchema()`, instead.
  */
 class UpgradeCommand extends Command
@@ -47,6 +50,7 @@ class UpgradeCommand extends Command
         {--dry-run : Say what the upgrade would change, without writing anything}
         {--schemas : Convert the 1.x JSON declarations of the models to jsonDataSchema(), instead of the upgrade}
         {--force : Upgrade in production without asking}
+        {--copy-shared-blocks : Convert the blocks referenced more than once, copying them into each record}
         {--path=* : A directory or file of the site to read, from its base path; by default app, config, routes, resources/views and bootstrap}
         {--model=* : A model whose JSON data to read, besides those of the paths}
         {--limit=1000 : How many rows of each model to read; 0 reads them all}
@@ -89,7 +93,14 @@ class UpgradeCommand extends Command
     protected function upgrade(Upgrade $upgrade, Site $site): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $plan = $upgrade->plan($site);
+        try {
+            $plan = $upgrade->plan($site);
+        } catch (InvalidBlockSchema $e) {
+            // The blocks of the model would be left out: nothing is written
+            $this->components->error('Nothing was upgraded: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->printPlan($plan, $dryRun);
 
         if ($dryRun || $plan->isEmpty()) {
@@ -124,17 +135,36 @@ class UpgradeCommand extends Command
         if ($removed > 0) {
             $this->components->info("Removed {$removed} rows of `medias_pivot` without a handle, whose media are synced under the `json` handle.");
         }
+        $status = self::SUCCESS;
         if (! is_null($plan->blocks) && ! $plan->blocks->isEmpty()) {
-            $converted = $upgrade->convertBlocks($site, true);
-            if (! is_null($converted)) {
-                $this->components->info("Converted the data of {$converted->pages} pages: {$converted->blocks} blocks put into their page, {$converted->parents} parents as `page://`.");
+            try {
+                $converted = $upgrade->convertBlocks($site, true, (bool) $this->option('copy-shared-blocks'));
+            } catch (SharedBlocks $e) {
+                $this->components->error('The blocks were not converted: '.$e->getMessage());
+                $converted = null;
+                $status = self::FAILURE;
+            }
+            foreach ($converted->models ?? [] as $model) {
+                if (! is_null($converted) && $model->records === 0 && $model->relations > 0) {
+                    $this->components->info("Synced the relations of {$model->relations} records of `{$model->model}`.");
+                }
+                if (! is_null($converted) && $model->records > 0) {
+                    $this->components->info(sprintf(
+                        'Converted the data of %d %s of `%s`: %d blocks put into their record%s.',
+                        $model->records,
+                        $converted->model === $model->model && $converted->pages > 0 ? 'pages' : 'records',
+                        $model->model,
+                        $model->blocks(),
+                        $model->parents > 0 ? ", {$model->parents} parents as `page://`" : '',
+                    ));
+                }
             }
         }
         if ($this->laravel->configurationIsCached()) {
             $this->components->warn('The configuration is cached: run `php artisan config:cache` again for config/site.php to apply.');
         }
 
-        return self::SUCCESS;
+        return $status;
     }
 
     /**
@@ -225,22 +255,49 @@ class UpgradeCommand extends Command
 
         if (! is_null($plan->blocks)) {
             $this->newLine();
-            $this->line('<options=bold>Pages</>');
+            $this->line('<options=bold>Blocks</>');
             $blocks = $plan->blocks;
             if ($blocks->isEmpty()) {
                 $this->line('  No blocks or parents to convert.');
-            } else {
+            }
+            foreach ($blocks->models as $model) {
+                if ($model->relations > 0) {
+                    $this->line(sprintf(
+                        '  %s the relations of %d records of `%s`: the media of their blocks, under the `json` handle.',
+                        $dryRun ? 'Would sync' : 'Syncs',
+                        $model->relations,
+                        $model->model,
+                    ));
+                }
+                if ($model->skipped > 0) {
+                    $this->line("  Leaves {$model->skipped} records of `{$model->model}` as they are: a block they reference has data that can't be read.");
+                }
+                if ($model->records === 0) {
+                    $this->line("  Nothing to convert in `{$model->model}`.");
+
+                    continue;
+                }
                 $this->line(sprintf(
-                    '  %s the data of %d pages of `%s`: %d blocks of `blocks` put into their page, at every level, and %d `parent://` references as `page://`.',
+                    '  %s the data of %d %s of `%s`: %d blocks of `blocks` put into their record, at every level%s.',
                     $dryRun ? 'Would convert' : 'Converts',
-                    $blocks->pages,
-                    $blocks->model,
-                    $blocks->blocks,
-                    $blocks->parents,
+                    $model->records,
+                    $blocks->model === $model->model && $blocks->pages > 0 ? 'pages' : 'records',
+                    $model->model,
+                    $model->blocks(),
+                    $model->parents > 0 ? ", and {$model->parents} `parent://` references as `page://`" : '',
                 ));
+                foreach ($model->paths as $path => $counts) {
+                    $this->line(sprintf('    %s: %d blocks, %d missing', $path, $counts['blocks'], $counts['missing']).($counts['circular'] > 0 ? ", {$counts['circular']} to a parent" : ''));
+                }
             }
             if ($blocks->missing > 0) {
                 $this->line("  {$blocks->missing} `blocks://` references to blocks that don't exist are left out.");
+            }
+            if ($blocks->circular > 0) {
+                $this->line("  {$blocks->circular} `blocks://` references of blocks to one of their own parents are left out.");
+            }
+            foreach ($blocks->leftByOwner as $type => $count) {
+                $this->line("  {$count} rows of `blocks_pivot` of `{$type}` stay.");
             }
         }
 

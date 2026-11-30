@@ -54,7 +54,7 @@ abstract class StandardResourcesTestCase extends PanneauTestCase
         $app['config']->set('locale.locales', ['fr', 'en']);
         $app['config']->set('app.locale', 'fr');
         $app['config']->set('app.fallback_locale', 'fr');
-        $app['config']->set('site.pages.blocks.types', self::BLOCK_TYPES);
+        $app['config']->set('site.blocks.types', self::BLOCK_TYPES);
         $app['config']->set('filesystems.disks.media', ['driver' => 'local', 'root' => storage_path('app/media'), 'url' => 'https://media.test']);
         $app['config']->set('mediatheque.source', 'media');
     }

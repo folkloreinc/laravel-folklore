@@ -13,9 +13,10 @@ use Illuminate\Container\Container;
 use Illuminate\Support\Collection;
 
 /**
- * A block of a page, read from its object in the page's JSON (docs/decisions/0023): its
- * `id`, `type` and `handle`, and its data, with its references resolved by the cast. The
- * class of a block type extends it and declares the schema of its data.
+ * A block, read from its object in the JSON of a page or another model (docs/decisions/0023,
+ * 0026): its `id`, `type` and `handle`, and its data, with its references resolved by the
+ * cast. The class of a block type extends it and declares the schema of its data. Its own
+ * blocks are read with the site's types (`site.blocks.types`).
  */
 class Block implements BlockContract, DeclaresBlockSchema, HasBlocks
 {

@@ -38,7 +38,7 @@ class InstallCommandTest extends TestCase
         foreach (['pages', 'auth', 'medias', 'panneau'] as $module) {
             config(['site.modules.'.$module => false]);
         }
-        config(['site.pages.blocks.types' => [], 'site.repositories' => []]);
+        config(['site.blocks.types' => [], 'site.pages.blocks.types' => [], 'site.repositories' => []]);
     }
 
     protected function tearDown(): void
@@ -131,9 +131,10 @@ class InstallCommandTest extends TestCase
         $this->assertSame('InstallSite\\Models\\Page', $config['pages']['model']);
         $this->assertSame(
             ['text', 'heading', 'image', 'gallery', 'quote', 'button', 'embed'],
-            array_keys($config['pages']['blocks']['types']),
+            array_keys($config['blocks']['types']),
         );
-        $this->assertSame('InstallSite\\Entities\\Blocks\\GalleryBlock', $config['pages']['blocks']['types']['gallery']);
+        $this->assertSame('InstallSite\\Entities\\Blocks\\GalleryBlock', $config['blocks']['types']['gallery']);
+        $this->assertArrayNotHasKey('blocks', $config['pages']);
         $this->assertSame([
             'InstallSite\\Contracts\\Repositories\\Pages' => 'InstallSite\\Repositories\\Pages',
             'Folklore\\Contracts\\Repositories\\Pages' => 'InstallSite\\Repositories\\Pages',
@@ -267,6 +268,33 @@ class InstallCommandTest extends TestCase
             <?php
 
             return [
+                'blocks' => [
+                    'types' => [
+                        'text' => \InstallSite\Entities\Blocks\Paragraph::class,
+                    ],
+                ],
+                'modules' => [
+                    'pages' => true,
+                ],
+            ];
+            PHP);
+        config(['site.blocks.types' => ['text' => 'InstallSite\\Entities\\Blocks\\Paragraph'], 'site.modules.pages' => true]);
+
+        $this->artisan('folklore:install', ['--only' => 'pages'])->assertSuccessful();
+
+        $config = $this->siteConfig();
+        $this->assertSame('InstallSite\\Entities\\Blocks\\Paragraph', $config['blocks']['types']['text']);
+        $this->assertSame('InstallSite\\Entities\\Blocks\\ImageBlock', $config['blocks']['types']['image']);
+        $this->assertTrue($config['modules']['panneau']);
+    }
+
+    public function test_it_writes_the_types_in_the_deprecated_pages_blocks_while_the_site_declares_them_there()
+    {
+        File::ensureDirectoryExists($this->basePath.'/config');
+        File::put($this->basePath.'/config/site.php', <<<'PHP'
+            <?php
+
+            return [
                 'pages' => [
                     'blocks' => [
                         'types' => [
@@ -281,12 +309,14 @@ class InstallCommandTest extends TestCase
             PHP);
         config(['site.pages.blocks.types' => ['text' => 'InstallSite\\Entities\\Blocks\\Paragraph'], 'site.modules.pages' => true]);
 
-        $this->artisan('folklore:install', ['--only' => 'pages'])->assertSuccessful();
+        $this->artisan('folklore:install', ['--only' => 'pages'])
+            ->expectsOutputToContain('`site.pages.blocks` is deprecated')
+            ->assertSuccessful();
 
         $config = $this->siteConfig();
         $this->assertSame('InstallSite\\Entities\\Blocks\\Paragraph', $config['pages']['blocks']['types']['text']);
         $this->assertSame('InstallSite\\Entities\\Blocks\\ImageBlock', $config['pages']['blocks']['types']['image']);
-        $this->assertTrue($config['modules']['panneau']);
+        $this->assertSame([], $config['blocks']['types'] ?? []);
     }
 
     public function test_force_overwrites_the_classes()

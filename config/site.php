@@ -61,13 +61,19 @@ return [
         // (`page://12`): the site's own when it extends Folklore\Models\Page.
         'model' => Page::class,
 
-        // The blocks of pages, stored in their JSON (docs/decisions/0023): the entity
-        // class of each type, which extends Folklore\Entities\Block and declares the
-        // schema of its data (`blockSchema()`), and the deepest level of blocks.
-        'blocks' => [
-            'types' => [],
-            'depth' => 3,
-        ],
+    ],
+
+    // Blocks in the JSON of pages and other models, with or without the pages module.
+    'blocks' => [
+        // The block types of the site, stored in the JSON of pages and of other models
+        // (docs/decisions/0023, 0026): the entity class of each type, which extends
+        // Folklore\Entities\Block and declares the schema of its data (`blockSchema()`),
+        // and the deepest level of blocks. A model declares a list of blocks in its schema
+        // with `Json::blocks()`, and restricts its types with `->onlyTypes([...])` or
+        // `->exceptTypes([...])`. `pages.blocks` is read while `types` is empty, and is
+        // deprecated.
+        'types' => [],
+        'depth' => 3,
     ],
 
     'modules' => [

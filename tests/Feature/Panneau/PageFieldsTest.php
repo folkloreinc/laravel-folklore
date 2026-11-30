@@ -3,6 +3,7 @@
 namespace Folklore\Tests\Feature\Panneau;
 
 use Folklore\Contracts\Repositories\Pages as PagesContract;
+use Folklore\JsonData\Schema\Json;
 use Folklore\Pages\PageRoutes;
 use Folklore\Panneau\BlockTypes;
 use Folklore\Panneau\Fields\Blocks;
@@ -106,6 +107,20 @@ class PageFieldsTest extends TestCase
         $this->assertSame(
             ['text' => true, 'image' => true, 'stack' => ['text' => true, 'image' => true]],
             self::typesOf(Blocks::make('blocks')->maxDepth(2)->toDefinition()),
+        );
+    }
+
+    public function test_without_a_maximum_depth_the_field_has_the_depth_of_the_sites_block_types()
+    {
+        config(['site.blocks.depth' => 2]);
+        $blocks = Blocks::make('blocks');
+
+        // As `Json::blocks()`: a stack's blocks don't nest
+        $this->assertSame(2, $blocks->depthLimit());
+        $this->assertSame(2, Json::blocks()->getDepth());
+        $this->assertSame(
+            ['text' => true, 'image' => true, 'stack' => ['text' => true, 'image' => true]],
+            self::typesOf($blocks->toDefinition()),
         );
     }
 

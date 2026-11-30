@@ -6,6 +6,7 @@ use Closure;
 use Folklore\Contracts\Entities\Block as BlockContract;
 use Folklore\Contracts\Entities\HasBlocks;
 use Folklore\Contracts\Entities\ToEntity;
+use Folklore\Pages\BlockRegistry;
 use Folklore\Panneau\BlockTypes;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
@@ -43,8 +44,8 @@ use Panneau\Resources\ResourceRegistry;
 class Blocks extends Repeater
 {
     /**
-     * The levels of blocks when no field sets `maxDepth()`: the blocks of the field, and two
-     * levels of blocks within them.
+     * The levels of blocks when neither a field (`maxDepth()`) nor `site.blocks.depth` sets
+     * them: the blocks of the field, and two levels of blocks within them.
      */
     public const DEFAULT_MAX_DEPTH = 3;
 
@@ -152,8 +153,9 @@ class Blocks extends Repeater
 
     /**
      * The deepest level of blocks the field allows, counted from the outermost field: the
-     * smallest of the limits that this field and those it is nested in set, or
-     * `DEFAULT_MAX_DEPTH` when none does.
+     * smallest of the limits that this field and those it is nested in set, or the depth of
+     * the site's block types (`site.blocks.depth`, `DEFAULT_MAX_DEPTH` by default) when none
+     * does, as the schema of `Json::blocks()` (docs/decisions/0026).
      */
     public function depthLimit(): int
     {
@@ -164,7 +166,7 @@ class Blocks extends Repeater
             }
         }
 
-        return count($limits) > 0 ? min($limits) : self::DEFAULT_MAX_DEPTH;
+        return count($limits) > 0 ? min($limits) : app(BlockRegistry::class)->depth();
     }
 
     /**

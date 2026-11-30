@@ -33,7 +33,7 @@ class Page extends Model implements HasJsonDataSchema, ToEntity
 
     /**
      * The data of a page (docs/decisions/0023): what its entity reads, its title,
-     * description, slug, image and parent, and its blocks, typed by `site.pages.blocks`.
+     * description, slug, image and parent, and its blocks, typed by `site.blocks`.
      * The root keeps other keys unless the map is enforced: a site's page model adds its
      * own properties to these (`...parent::jsonDataSchema($attribute)?->getProperties()`),
      * and closes it.
@@ -44,15 +44,13 @@ class Page extends Model implements HasJsonDataSchema, ToEntity
             return null;
         }
 
-        $blocks = Container::getInstance()->make(BlockRegistry::class)->union();
-
         return Json::object([
             'title' => Json::string()->translatable(),
             'description' => Json::string()->translatable(),
             'slug' => Json::string()->translatable(),
             'image' => self::media(),
             'parent' => Json::reference('page')->relation('parent'),
-            'blocks' => Json::list($blocks ?? Json::any()),
+            'blocks' => Container::getInstance()->make(BlockRegistry::class)->listSchema(),
         ]);
     }
 

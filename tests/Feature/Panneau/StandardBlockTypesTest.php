@@ -20,7 +20,7 @@ class StandardBlockTypesTest extends StandardResourcesTestCase
 {
     public function test_the_types_of_the_pages_module_that_declare_their_fields_come_first()
     {
-        config(['site.pages.blocks.types' => ['image' => self::BLOCK_TYPES['image'], 'site' => SiteTextBlock::class, 'text' => self::BLOCK_TYPES['text']]]);
+        config(['site.blocks.types' => ['image' => self::BLOCK_TYPES['image'], 'site' => SiteTextBlock::class, 'text' => self::BLOCK_TYPES['text']]]);
         $registry = $this->app->make(BlockTypes::class);
         $registry->register(fn () => [BlockType::make('stack', 'Stack', [Text::make('title')])]);
 

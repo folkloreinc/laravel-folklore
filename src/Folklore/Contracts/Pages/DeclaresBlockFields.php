@@ -5,7 +5,7 @@ namespace Folklore\Contracts\Pages;
 use Panneau\Fields\Field;
 
 /**
- * The entity class of a block type, in `site.pages.blocks.types`, gives the type of the
+ * The entity class of a block type, in `site.blocks.types`, gives the type of the
  * `Blocks` field of the Panneau plugin: its label, icon and fields, which the panneau module's
  * `BlockTypes` registry offers without a registration of its own (docs/decisions/0025). The
  * standard block types of `Folklore\Entities\Blocks` implement it; a site extends them, or

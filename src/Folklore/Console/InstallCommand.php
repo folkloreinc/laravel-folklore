@@ -2,6 +2,7 @@
 
 namespace Folklore\Console;
 
+use Folklore\Pages\BlockRegistry;
 use Folklore\ServiceProvider as FolkloreServiceProvider;
 use Folklore\Upgrade\ConfigFile;
 use Illuminate\Console\Command;
@@ -17,7 +18,7 @@ use Throwable;
  * - `App\Panneau\Resources\{Pages,Users,Medias}`;
  * - the site's contracts, entities, models and repositories of pages and users, bound to the
  *   package's contracts and their own in `site.repositories`;
- * - the standard block types in `App\Entities\Blocks`, in `site.pages.blocks.types`;
+ * - the standard block types in `App\Entities\Blocks`, in `site.blocks.types`;
  * - the modules they need, in `config/site.php`;
  * - `Panneau::resources([...])` in `App\Providers\PanneauServiceProvider`, created if missing.
  *
@@ -272,8 +273,14 @@ class InstallCommand extends Command
         $classes = [];
         if (in_array('pages', $resources, true)) {
             $classes['pages.model'] = [$app.'Models\\Page', config('site.pages.model') === null || config('site.pages.model') === 'Folklore\\Models\\Page'];
+            // The types go where the site declares them: in the deprecated `site.pages.blocks`
+            // while only it has types, so that they aren't split between both keys
+            $blocks = BlockRegistry::configKey(config());
+            if ($blocks === BlockRegistry::DEPRECATED_CONFIG) {
+                $this->todo[] = '`site.pages.blocks` is deprecated: move its `types` and `depth` to `site.blocks`.';
+            }
             foreach (self::BLOCKS as $id => $block) {
-                $classes['pages.blocks.types.'.$id] = [$app.'Entities\\Blocks\\'.$block, config('site.pages.blocks.types.'.$id) === null];
+                $classes[substr($blocks, 5).'.types.'.$id] = [$app.'Entities\\Blocks\\'.$block, config($blocks.'.types.'.$id) === null];
             }
         }
         $repositories = config('site.repositories');

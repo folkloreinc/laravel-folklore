@@ -43,6 +43,7 @@ use Folklore\Models\Media;
 use Folklore\Models\MediaFile;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockRegistry;
+use Folklore\Pages\BlocksType;
 use Folklore\Panneau\PanneauServiceProvider;
 use Folklore\Repositories\Blocks;
 use Folklore\Repositories\Medias;
@@ -61,6 +62,7 @@ use Folklore\Support\Concerns\RegistersBindings;
 use Folklore\Support\Csv;
 use Folklore\Support\OffsetPaginator;
 use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Http\Kernel;
@@ -228,6 +230,10 @@ class ServiceProvider extends BaseServiceProvider
             JsonData::syncUsing(Closure::fromCallable($mediaUsages), Closure::fromCallable([$mediaUsages, 'synced']));
         }
 
+        // Json::blocks(): a list of blocks of the site's types, in any model's schema, which
+        // `onlyTypes()` and `exceptTypes()` restrict (docs/decisions/0026)
+        Json::macro('blocks', fn (?int $depth = null): BlocksType => Container::getInstance()->make(BlockRegistry::class)->listSchema($depth));
+
         if ($this->moduleEnabled('pages')) {
             JsonReferencesRewriteCommand::discoverUsing(fn () => [Page::class, Block::class]);
         }
@@ -249,9 +255,10 @@ class ServiceProvider extends BaseServiceProvider
             );
         }
 
-        if ($this->moduleEnabled('pages')) {
-            $this->app->singleton(BlockRegistry::class);
+        // The block types of the site, for the pages and the other models (docs/decisions/0026)
+        $this->app->singleton(BlockRegistry::class);
 
+        if ($this->moduleEnabled('pages')) {
             $this->app->bind(
                 Contracts\Repositories\Pages::class,
                 Pages::class

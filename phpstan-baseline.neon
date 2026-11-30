@@ -4711,12 +4711,6 @@ parameters:
 			path: src/Folklore/Repositories/Organisations.php
 
 		-
-			message: '#^Cannot access offset ''blocks'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: src/Folklore/Repositories/Pages.php
-
-		-
 			message: '#^Cannot access offset ''published'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -4779,24 +4773,6 @@ parameters:
 		-
 			message: '#^Method Folklore\\Repositories\\Pages\:\:findBySlug\(\) should return Folklore\\Contracts\\Entities\\Page\|null but returns mixed\.$#'
 			identifier: return.type
-			count: 1
-			path: src/Folklore/Repositories/Pages.php
-
-		-
-			message: '#^Method Folklore\\Repositories\\Pages\:\:saveData\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Folklore/Repositories/Pages.php
-
-		-
-			message: '#^Method Folklore\\Repositories\\Pages\:\:saveData\(\) has parameter \$data with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Folklore/Repositories/Pages.php
-
-		-
-			message: '#^Method Folklore\\Repositories\\Pages\:\:saveData\(\) has parameter \$model with no type specified\.$#'
-			identifier: missingType.parameter
 			count: 1
 			path: src/Folklore/Repositories/Pages.php
 

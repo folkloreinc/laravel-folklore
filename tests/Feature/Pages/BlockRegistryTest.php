@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
 /**
- * The block types of the pages module, `site.pages.blocks` (docs/decisions/0023): the union
+ * The block types of the site, `site.blocks` (docs/decisions/0023, 0026): the union
  * of a page's blocks, their entities and their ids.
  */
 class BlockRegistryTest extends JsonDataTestCase
@@ -27,8 +27,8 @@ class BlockRegistryTest extends JsonDataTestCase
         config([
             'site.locales' => ['fr', 'en'],
             'app.locale' => 'fr',
-            'site.pages.blocks.types' => ['text' => TextBlock::class, 'stack' => StackBlock::class],
-            'site.pages.blocks.depth' => 2,
+            'site.blocks.types' => ['text' => TextBlock::class, 'stack' => StackBlock::class],
+            'site.blocks.depth' => 2,
         ]);
     }
 
@@ -57,7 +57,7 @@ class BlockRegistryTest extends JsonDataTestCase
 
     public function test_a_type_must_be_a_block_entity()
     {
-        config(['site.pages.blocks.types' => ['text' => \stdClass::class]]);
+        config(['site.blocks.types' => ['text' => \stdClass::class]]);
 
         $this->expectException(InvalidArgumentException::class);
         $this->registry()->types();

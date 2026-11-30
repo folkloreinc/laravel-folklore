@@ -12,7 +12,7 @@ use Panneau\Fields\BlockType;
  * The types of blocks of the site, which the `Blocks` fields offer when they aren't given
  * types of their own (docs/decisions/0022). A singleton of the panneau module.
  *
- * The types of the pages module (`site.pages.blocks.types`) whose entity class declares its
+ * The types of the site (`site.blocks.types`, docs/decisions/0026) whose entity class declares its
  * fields (`DeclaresBlockFields`, as the standard block types do) come first, in their order
  * (docs/decisions/0025). Other types are registered as Panneau `BlockType`s, or as closures
  * that return some, called when a field first needs them: in a request, so that their labels
@@ -75,7 +75,7 @@ class BlockTypes
     }
 
     /**
-     * The types of `site.pages.blocks.types` whose entity class declares its fields.
+     * The types of `site.blocks.types` whose entity class declares its fields.
      *
      * @return list<BlockType>
      */

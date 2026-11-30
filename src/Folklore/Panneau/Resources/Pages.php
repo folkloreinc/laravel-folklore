@@ -37,7 +37,7 @@ use Throwable;
  *   lists them: override one to change a field, and `fields()` to add some, with
  *   `insertAfter()` and the other helpers of `EditsFields`. The form follows the order of
  *   `fields()`, with the fields of `publicationFields()` at the bottom.
- * - The blocks are the types of `site.pages.blocks.types` and of the `BlockTypes` registry:
+ * - The blocks are the types of `site.blocks.types` and of the `BlockTypes` registry:
  *   `blocksField()` narrows them.
  * - The list sorts by title and publication, and searches the titles.
  * - The URL of a page is the subtitle of its items (`itemSubtitle()`): the card of a selected
