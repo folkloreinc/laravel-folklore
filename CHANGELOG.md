@@ -8,6 +8,8 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.18] - 2026-11-30
+
 The block types move to `site.blocks`, and blocks go in the JSON of models other than pages, converted by `folklore:upgrade` ([#194](https://github.com/folkloreinc/laravel-folklore/issues/194), [decisions/0026](docs/decisions/0026-blocks-in-other-models.md), [upgrade](docs/upgrade.md#blocks-of-other-models)). No breaking change since alpha.17.
 
 ### Added
@@ -355,7 +357,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.17...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.18...v2.x
+[2.0.0-alpha.18]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.18
 [2.0.0-alpha.17]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.17
 [2.0.0-alpha.16]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.16
 [2.0.0-alpha.15]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.15
