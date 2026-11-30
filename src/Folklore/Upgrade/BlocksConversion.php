@@ -18,7 +18,9 @@ final readonly class BlocksConversion
      * @param  int  $left  The rows of `blocks_pivot` that the conversion doesn't cover: of blocks that no record references, or of models that don't hold blocks.
      * @param  list<ModelBlocksConversion>  $models  What changes in each model.
      * @param  array<string, int>  $leftByOwner  The rows of `blocks_pivot` left, by owner type.
-     * @param  array<int, int>  $shared  The blocks referenced more than once, which the conversion would copy: how many times, by id.
+     * @param  array<int, int>  $shared  The blocks referenced more than once, which the conversion would copy: how many times, by id, with the copies converted before.
+     * @param  int  $circular  The references to one of their own parent blocks, left out.
+     * @param  list<int>  $unreadable  The rows of `blocks` whose data can't be read: the records that reference them are left as they are.
      */
     public function __construct(
         public string $model,
@@ -30,11 +32,24 @@ final readonly class BlocksConversion
         public array $models = [],
         public array $leftByOwner = [],
         public array $shared = [],
+        public int $circular = 0,
+        public array $unreadable = [],
     ) {}
 
+    /**
+     * Whether nothing changes: no JSON to convert, and no relations to sync.
+     */
     public function isEmpty(): bool
     {
-        return $this->records() === 0;
+        return $this->records() === 0 && $this->relations() === 0;
+    }
+
+    /**
+     * The records whose relations the sync changes, in every model.
+     */
+    public function relations(): int
+    {
+        return array_sum(array_map(fn (ModelBlocksConversion $model) => $model->relations, $this->models));
     }
 
     /**

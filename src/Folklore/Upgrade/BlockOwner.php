@@ -2,6 +2,8 @@
 
 namespace Folklore\Upgrade;
 
+use Folklore\JsonData\Contracts\HasJsonDataSchema;
+use Folklore\JsonData\JsonDataCast;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockPaths;
 use Folklore\Pages\BlockRegistry;
@@ -62,6 +64,40 @@ final readonly class BlockOwner
         }
 
         return array_values($owners);
+    }
+
+    /**
+     * The JSON attributes of the site's models whose schema declares blocks, but that aren't
+     * cast with `JsonDataCast`, as `Model::$attribute`: the cast would sync none of their
+     * relations, so the conversion leaves them out, rather than put blocks there without
+     * their media.
+     *
+     * @return list<string>
+     */
+    public static function uncast(Site $site): array
+    {
+        $found = [];
+        foreach ($site->models() as $class) {
+            if (! $site->loads($class) || ! is_subclass_of($class, HasJsonDataSchema::class)) {
+                continue;
+            }
+            try {
+                $model = new $class;
+                foreach ($model->getCasts() as $attribute => $cast) {
+                    if (is_a(explode(':', $cast)[0], JsonDataCast::class, true)) {
+                        continue;
+                    }
+                    $schema = $model->jsonDataSchema((string) $attribute);
+                    if (! is_null($schema) && count(BlockPaths::in($schema)) > 0) {
+                        $found[] = "{$class}::\${$attribute}";
+                    }
+                }
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        return $found;
     }
 
     /**

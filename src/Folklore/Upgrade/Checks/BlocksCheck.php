@@ -4,10 +4,11 @@ namespace Folklore\Upgrade\Checks;
 
 use Folklore\Pages\BlockRegistry;
 use Folklore\Pages\InvalidBlockSchema;
+use Folklore\Upgrade\BlockOwner;
 use Folklore\Upgrade\BlocksInventory;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Site;
-use Illuminate\Database\Connection;
+use Folklore\Upgrade\Upgrade;
 use Throwable;
 
 /**
@@ -30,14 +31,16 @@ class BlocksCheck implements Check
     public function check(Site $site): iterable
     {
         yield from $this->config($site);
+        yield from $this->uncast($site);
 
         try {
-            $connection = $site->db->connection();
-            if (! $connection instanceof Connection || ! $connection->getSchemaBuilder()->hasTable('blocks_pivot')) {
+            $owners = BlockOwner::all($site);
+            $connection = Upgrade::blocksConnection($site, $owners);
+            if (! $connection->getSchemaBuilder()->hasTable('blocks_pivot')) {
                 return;
             }
             $links = $connection->table('blocks_pivot')->count();
-            $inventory = BlocksInventory::read($site, $connection);
+            $inventory = BlocksInventory::read($site, $connection, $owners);
         } catch (InvalidBlockSchema $e) {
             yield Finding::breaking(
                 $e->getMessage(),
@@ -66,6 +69,9 @@ class BlocksCheck implements Check
             yield Finding::info($links === 0
                 ? '`blocks_pivot` is empty and no JSON references `blocks`: no block data to convert. `blocks` and `blocks_pivot` can be dropped.'
                 : 'The blocks are converted: no JSON references `blocks`, and the blocks of `blocks_pivot` are in the JSON of their owners. Once it is so on every database, `blocks` and `blocks_pivot` can be dropped.');
+            // What is lost when they are dropped
+            yield from $this->broken($inventory);
+            yield from $this->lost($inventory);
 
             return;
         }
@@ -76,6 +82,59 @@ class BlocksCheck implements Check
         yield from $this->shared($inventory);
         yield from $this->depths($inventory);
         yield from $this->types($site, $inventory);
+        yield from $this->lost($inventory);
+    }
+
+    /**
+     * The JSON attributes whose schema declares blocks without `JsonDataCast`.
+     *
+     * @return iterable<Finding>
+     */
+    public function uncast(Site $site): iterable
+    {
+        $uncast = BlockOwner::uncast($site);
+        if (count($uncast) > 0) {
+            yield Finding::todo(
+                'The schema of these attributes declares blocks, but they are not cast with `JsonDataCast`, which syncs the media of their blocks: `folklore:upgrade` doesn\'t convert them.',
+                'Cast them with `Folklore\\JsonData\\JsonDataCast`, then run `folklore:upgrade` again. '.self::KEEP_TABLES,
+                $uncast,
+            );
+        }
+    }
+
+    /**
+     * The rows of `blocks` whose data can't be read.
+     *
+     * @param  list<int>  $ids
+     */
+    public static function unreadable(array $ids): Finding
+    {
+        return Finding::todo(
+            count($ids).' rows of `blocks` have data that can\'t be read (a truncated JSON, or not an object): the records that reference them are not converted, rather than get empty blocks.',
+            'Repair their `data` (a JSON encoded twice is read), then run `folklore:upgrade` again. '.self::KEEP_TABLES,
+            array_map(fn (int $id) => "block://{$id}", array_slice($ids, 0, BlocksInventory::SAMPLE)),
+        );
+    }
+
+    /**
+     * The rows of `blocks` that can't be read, the references to a parent, the orphans and the
+     * other tables linked to blocks.
+     *
+     * @return iterable<Finding>
+     */
+    protected function lost(BlocksInventory $inventory): iterable
+    {
+        if (count($inventory->unreadable) > 0) {
+            yield self::unreadable(array_keys($inventory->unreadable));
+        }
+
+        if (count($inventory->circular) > 0) {
+            yield Finding::info(
+                count($inventory->circular).' blocks refer to one of their own parents: the conversion leaves these references out.',
+                null,
+                array_slice(array_keys($inventory->circular), 0, BlocksInventory::SAMPLE),
+            );
+        }
 
         $orphans = $inventory->orphans();
         if (count($orphans) > 0) {

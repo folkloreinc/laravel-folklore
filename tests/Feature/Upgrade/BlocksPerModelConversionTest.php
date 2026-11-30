@@ -31,13 +31,13 @@ class BlocksPerModelConversionTest extends BlocksPerModelTestCase
         $this->assertSame(5, $conversion->blocks);
         $this->assertSame(1, $conversion->missing);
         $this->assertSame(3, $conversion->records());
-        $this->assertSame(['data.blocks' => ['blocks' => 1, 'missing' => 0]], $conversion->of(Page::class)?->paths);
+        $this->assertSame(['data.blocks' => ['blocks' => 1, 'missing' => 0, 'circular' => 0]], $conversion->of(Page::class)?->paths);
         $this->assertSame([
-            'data.blocks' => ['blocks' => 2, 'missing' => 0],
-            'data.sections.*.blocks' => ['blocks' => 1, 'missing' => 0],
+            'data.blocks' => ['blocks' => 2, 'missing' => 0, 'circular' => 0],
+            'data.sections.*.blocks' => ['blocks' => 1, 'missing' => 0, 'circular' => 0],
         ], $conversion->of(Article::class)?->paths);
         $this->assertSame(1, $conversion->of(Article::class)?->records);
-        $this->assertSame(['data.sections.*.blocks' => ['blocks' => 1, 'missing' => 1]], $conversion->of(Project::class)?->paths);
+        $this->assertSame(['data.sections.*.blocks' => ['blocks' => 1, 'missing' => 1, 'circular' => 0]], $conversion->of(Project::class)?->paths);
         $this->assertSame(['App\\Models\\Other' => 1], $conversion->leftByOwner);
         $this->assertSame([], $conversion->shared);
         $this->assertSame($before, DB::table('block_articles')->value('data'));

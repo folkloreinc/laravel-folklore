@@ -4,6 +4,9 @@ namespace Folklore\Upgrade;
 
 use Folklore\Models\Block;
 use Folklore\Pages\BlockPaths;
+use Folklore\Pages\BlockRegistry;
+use Folklore\Pages\BlocksType;
+use Folklore\Pages\InvalidBlockSchema;
 use Folklore\Upgrade\Checks\StoredReferencesCheck;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
@@ -18,21 +21,56 @@ use Throwable;
 final class BlocksInventory
 {
     /**
-     * How many ids or locations a list keeps.
-     */
-    /**
      * The mark of the paths that reach blocks of blocks, in `lists`.
      */
     public const NESTED = ' (nested)';
 
+    /**
+     * The mark of the locations of blocks converted before, in `sharedByReferences()`.
+     */
+    public const CONVERTED = ' (converted)';
+
+    /**
+     * How many ids or locations a list keeps.
+     */
     public const SAMPLE = 50;
 
     /**
-     * The rows of `blocks`: the type, the keys of the data, and the blocks it references.
+     * The rows of `blocks`: the type, the keys of the data, the blocks it references where
+     * the schema of its type declares blocks, and those it references elsewhere in its data.
      *
-     * @var array<int, array{type: string, keys: list<string>, children: list<int>}>
+     * @var array<int, array{type: string, keys: list<string>, children: list<int>, stray: list<int>}>
      */
     public array $blocks = [];
+
+    /**
+     * The rows of `blocks` whose data can't be read.
+     *
+     * @var array<int, true>
+     */
+    public array $unreadable = [];
+
+    /**
+     * The references of blocks to one of their own parents, as `block://1 blocks → block://1`.
+     *
+     * @var array<string, true>
+     */
+    public array $circular = [];
+
+    /**
+     * Where each block is in the JSON of the records: its references, and its objects
+     * converted before (with `CONVERTED`), by block id.
+     *
+     * @var array<int, list<string>>
+     */
+    public array $occurrences = [];
+
+    /**
+     * The owners of `blocks_pivot` that don't exist any more, as `type#id`.
+     *
+     * @var array<string, true>
+     */
+    public array $missingOwners = [];
 
     /**
      * The rows of `blocks_pivot` by owner type: how many rows and owners, whether the
@@ -101,24 +139,37 @@ final class BlocksInventory
      */
     private function __construct(
         public readonly array $blockOwners,
+        private readonly ?BlocksType $list,
     ) {}
 
     /**
-     * Reads the site's blocks, or null when it has no `blocks` table.
+     * Reads the site's blocks, on the connection of `blocks` (`Upgrade::blocksConnection()`),
+     * or null when it has no `blocks` table.
+     *
+     * @param  list<BlockOwner>|null  $owners  The models that hold blocks, `BlockOwner::all()` by default.
+     *
+     * @throws InvalidBlockSchema
      */
-    public static function read(Site $site, Connection $connection): ?self
+    public static function read(Site $site, Connection $connection, ?array $owners = null): ?self
     {
         $schema = $connection->getSchemaBuilder();
         if (! $schema->hasTable('blocks')) {
             return null;
         }
 
-        $inventory = new self(BlockOwner::all($site));
+        try {
+            $list = (new BlockRegistry($site->config))->listSchema();
+        } catch (Throwable) {
+            // The types are reported by the check of the types
+            $list = null;
+        }
+        $inventory = new self($owners ?? BlockOwner::all($site), $list);
         $inventory->readBlocks($connection);
         $inventory->readPivot($connection);
-        $inventory->readOwners();
+        $inventory->readOwners($site);
         $inventory->readModels($site);
         $inventory->readMorphRows($connection);
+        $inventory->readStray();
 
         return $inventory;
     }
@@ -132,7 +183,7 @@ final class BlocksInventory
     {
         $children = [];
         foreach ($this->blocks as $block) {
-            foreach ($block['children'] as $child) {
+            foreach ([...$block['children'], ...$block['stray']] as $child) {
                 $children[$child] = true;
             }
         }
@@ -180,21 +231,28 @@ final class BlocksInventory
     }
 
     /**
-     * The blocks that are referenced more than once in the JSON, from records or other
-     * blocks: the locations, by id.
+     * The blocks that the conversion would copy more than once: referenced more than once in
+     * the JSON, from records or blocks not converted yet, or referenced where a copy of them
+     * was converted before. The locations, by id.
      *
      * @return array<int, list<string>>
      */
     public function sharedByReferences(): array
     {
-        $locations = $this->references;
+        $locations = $this->occurrences;
+        $pending = $this->references;
         foreach ($this->blocks as $id => $block) {
+            // The row of a block converted before is not read again
+            if (isset($this->converted[$id])) {
+                continue;
+            }
             foreach ($block['children'] as $child) {
                 $locations[$child][] = "block://{$id} blocks";
+                $pending[$child] = true;
             }
         }
 
-        return array_filter($locations, fn (array $found) => count($found) > 1);
+        return array_filter($locations, fn (array $found, int $id) => count($found) > 1 && isset($pending[$id]), ARRAY_FILTER_USE_BOTH);
     }
 
     /**
@@ -238,17 +296,24 @@ final class BlocksInventory
     }
 
     /**
-     * Whether `blocks` and `blocks_pivot` can be dropped: no JSON references them, and every
-     * block of `blocks_pivot` that exists is in the JSON of its owner.
+     * Whether `blocks` and `blocks_pivot` can be dropped: no JSON of the models that hold
+     * blocks or of the site's other models references them, at any key, no other table links
+     * rows to them, and every block of `blocks_pivot` that exists is in the JSON of its owner,
+     * unless its owners don't exist any more.
      */
     public function droppable(): bool
     {
-        if ($this->hasReferences() || ! $this->covered()) {
+        if ($this->hasReferences() || ! $this->covered() || count($this->morphRows) > 0) {
             return false;
         }
-        foreach (array_keys($this->owners) as $id) {
-            if (isset($this->blocks[$id]) && ! isset($this->converted[$id])) {
-                return false;
+        foreach ($this->owners as $id => $owners) {
+            if (! isset($this->blocks[$id]) || isset($this->converted[$id])) {
+                continue;
+            }
+            foreach ($owners as $owner) {
+                if (! isset($this->missingOwners[$owner])) {
+                    return false;
+                }
             }
         }
 
@@ -263,26 +328,70 @@ final class BlocksInventory
         return count($this->references) > 0;
     }
 
+    /**
+     * Reads the rows of `blocks`: the blocks of each one where the schema of its type
+     * declares them (`columns.*.items`), or at `blocks` for a type the site doesn't have, and
+     * the references elsewhere in its data.
+     */
     private function readBlocks(Connection $connection): void
     {
         $connection->table('blocks')->select(['id', 'type', 'data'])->orderBy('id')->lazyById(Upgrade::CHUNK)
             ->each(function (object $row) {
-                $data = is_string($row->data ?? null) ? json_decode($row->data, true) : null;
-                $data = is_array($data) ? $data : [];
-                $children = [];
-                foreach (is_array($data['blocks'] ?? null) ? $data['blocks'] : [] as $item) {
-                    $child = Upgrade::blockReference($item);
-                    if (! is_null($child)) {
-                        $children[] = $child;
-                    }
+                $id = self::int($row->id ?? null);
+                $data = Upgrade::blockData($row->data ?? null);
+                if (is_null($data)) {
+                    $this->unreadable[$id] = true;
+                    $data = [];
                 }
                 $type = $row->type ?? null;
-                $this->blocks[self::int($row->id ?? null)] = [
-                    'type' => is_string($type) && $type !== '' ? $type : 'block',
+                $type = is_string($type) && $type !== '' ? $type : 'block';
+                $children = [];
+                $rest = $data;
+                foreach (is_null($this->list) ? ['blocks' => null] : Upgrade::nestedLists(['type' => $type], $this->list) as $path => $nested) {
+                    $rest = BlockPaths::map($rest, $path, function (array $items) use (&$children): array {
+                        foreach ($items as $item) {
+                            $child = Upgrade::blockReference($item);
+                            if (! is_null($child)) {
+                                $children[] = $child;
+                            }
+                        }
+
+                        return [];
+                    });
+                }
+                $stray = [];
+                array_walk_recursive($rest, function (mixed $value) use (&$stray) {
+                    $child = Upgrade::blockReference($value);
+                    if (! is_null($child)) {
+                        $stray[] = $child;
+                    }
+                });
+                $this->blocks[$id] = [
+                    'type' => $type,
                     'keys' => array_map(fn (int|string $key): string => (string) $key, array_keys($data)),
                     'children' => $children,
+                    'stray' => $stray,
                 ];
             });
+    }
+
+    /**
+     * The references in the data of the rows of `blocks` outside their lists of blocks, which
+     * the conversion copies as they are: of the blocks not converted yet, since a converted
+     * block's references are read in its record.
+     */
+    private function readStray(): void
+    {
+        foreach ($this->blocks as $id => $block) {
+            if (count($block['stray']) === 0 || isset($this->converted[$id])) {
+                continue;
+            }
+            $where = "{$block['type']} block data";
+            $this->uncovered[$where] = ($this->uncovered[$where] ?? 0) + count($block['stray']);
+            foreach ($block['stray'] as $child) {
+                $this->references[$child][] = "block://{$id} data";
+            }
+        }
     }
 
     private function readPivot(Connection $connection): void
@@ -328,7 +437,11 @@ final class BlocksInventory
                         $existing[self::string($id)] = true;
                     }
                 }
-                $found['missingOwners'] = count(array_filter($ids, fn (string $id) => ! isset($existing[$id])));
+                $missing = array_values(array_filter($ids, fn (string $id) => ! isset($existing[$id])));
+                $found['missingOwners'] = count($missing);
+                foreach ($missing as $id) {
+                    $this->missingOwners["{$type}#{$id}"] = true;
+                }
             }
             $this->pivot[$type] = $found;
         }
@@ -337,10 +450,12 @@ final class BlocksInventory
 
     /**
      * The references at the paths of the models that hold blocks, with the depth they reach
-     * and the blocks each path reaches, and those elsewhere in their JSON.
+     * and the blocks each path reaches, and those elsewhere in their JSON, in every JSON
+     * attribute: within the blocks converted before too, outside their lists of blocks.
      */
-    private function readOwners(): void
+    private function readOwners(Site $site): void
     {
+        $references = new StoredReferencesCheck;
         foreach ($this->blockOwners as $owner) {
             $model = new $owner->model;
             if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
@@ -350,19 +465,26 @@ final class BlocksInventory
             foreach ($owner->fullPaths() as $path => $list) {
                 $this->depths["{$owner->model} {$path}"] = ['depth' => 0, 'levels' => $list->getDepth(), 'types' => $list->getTypes()];
             }
-            $this->rows($model, array_keys($owner->paths), function (string $attribute, array $data, string $key) use ($owner, $short) {
-                foreach (array_keys($owner->paths[$attribute] ?? []) as $path) {
+            try {
+                $attributes = array_keys($references->jsonAttributes($model));
+            } catch (Throwable) {
+                $attributes = [];
+            }
+            $attributes = array_values(array_unique([...array_keys($owner->paths), ...array_map(fn (int|string $attribute): string => (string) $attribute, $attributes)]));
+            $this->rows($model, $attributes, function (string $attribute, array $data, string $key) use ($owner, $short) {
+                $uncovered = $owner->model.' '.$attribute;
+                foreach ($owner->paths[$attribute] ?? [] as $path => $blocksList) {
                     $list = "{$owner->model} {$attribute}.{$path}";
                     $depths = &$this->depths[$list];
-                    $data = BlockPaths::map($data, $path, function (array $blocks, string $concrete) use ($attribute, $list, $short, $key, &$depths) {
-                        $depths['depth'] = max($depths['depth'], $this->walkList($blocks, "{$short}#{$key} {$attribute}.{$concrete}", $list, 1, []));
+                    $data = BlockPaths::map($data, $path, function (array $blocks, string $concrete) use ($attribute, $blocksList, $list, $uncovered, $short, $key, &$depths) {
+                        $depths['depth'] = max($depths['depth'], $this->walkList($blocks, $blocksList, "{$short}#{$key} {$attribute}.{$concrete}", $list, $uncovered, 1, []));
 
                         // Left out of the search for references elsewhere
                         return [];
                     });
                     unset($depths);
                 }
-                $this->collect($data, "{$short}#{$key} {$attribute}", $owner->model.' '.$attribute);
+                $this->collect($data, "{$short}#{$key} {$attribute}", $uncovered);
             });
         }
     }
@@ -439,12 +561,14 @@ final class BlocksInventory
 
     /**
      * Walks a list of blocks at a path: records the references and the blocks it reaches, and gives the
-     * depth it reaches, through the rows of `blocks` and the blocks already converted.
+     * depth it reaches, through the rows of `blocks` and the blocks already converted. In a
+     * block converted before, its lists of blocks are walked where the schema of its type
+     * declares them, and a reference elsewhere is outside the converted paths.
      *
      * @param  array<array-key, mixed>  $items
      * @param  list<int>  $ancestors
      */
-    private function walkList(array $items, string $location, string $list, int $level, array $ancestors): int
+    private function walkList(array $items, BlocksType $blocksList, string $location, string $list, string $uncovered, int $level, array $ancestors): int
     {
         $depth = 0;
         foreach ($items as $item) {
@@ -452,8 +576,17 @@ final class BlocksInventory
                 $converted = $item['id'] ?? null;
                 if (is_int($converted) || (is_string($converted) && ctype_digit($converted))) {
                     $this->converted[(int) $converted] = true;
+                    $this->occurrences[(int) $converted][] = $location.self::CONVERTED;
                 }
-                $nested = is_array($item['blocks'] ?? null) ? $this->walkList($item['blocks'], $location, $list, $level + 1, $ancestors) : 0;
+                $nested = 0;
+                foreach (Upgrade::nestedLists($item, $blocksList) as $path => $nestedList) {
+                    $item = BlockPaths::map($item, $path, function (array $blocks) use ($nestedList, $location, $list, $uncovered, $level, $ancestors, &$nested): array {
+                        $nested = max($nested, $this->walkList($blocks, $nestedList, $location, $list, $uncovered, $level + 1, $ancestors));
+
+                        return [];
+                    });
+                }
+                $this->collect($item, $location, $uncovered);
                 $depth = max($depth, 1 + $nested);
 
                 continue;
@@ -463,6 +596,7 @@ final class BlocksInventory
                 continue;
             }
             $this->references[$id][] = $location;
+            $this->occurrences[$id][] = $location;
             $depth = max($depth, 1 + $this->blockDepth($id, $list, [...$ancestors, $id], $level > 1));
         }
 
@@ -483,7 +617,9 @@ final class BlocksInventory
         $this->lists[$id][$nested ? $list.self::NESTED : $list] = true;
         $depth = 0;
         foreach ($this->blocks[$id]['children'] as $child) {
-            if (! in_array($child, $ancestors, true)) {
+            if (in_array($child, $ancestors, true)) {
+                $this->circular["block://{$id} blocks → block://{$child}"] = true;
+            } else {
                 $depth = max($depth, 1 + $this->blockDepth($child, $list, [...$ancestors, $child], true));
             }
         }
@@ -499,6 +635,7 @@ final class BlocksInventory
         $id = Upgrade::blockReference($value);
         if (! is_null($id)) {
             $this->references[$id][] = $location;
+            $this->occurrences[$id][] = $location;
             $this->uncovered[$uncovered] = ($this->uncovered[$uncovered] ?? 0) + 1;
 
             return;
@@ -525,7 +662,7 @@ final class BlocksInventory
         $model->getConnection()->table($model->getTable())->select([$key, ...$attributes])->orderBy($key)->lazyById(Upgrade::CHUNK, $key)
             ->each(function (object $row) use ($attributes, $key, $callback) {
                 foreach ($attributes as $attribute) {
-                    $data = is_string($row->{$attribute} ?? null) ? json_decode($row->{$attribute}, true) : null;
+                    $data = is_string($row->{$attribute} ?? null) ? Upgrade::decodeJson($row->{$attribute}) : null;
                     if (is_array($data)) {
                         $callback($attribute, $data, self::string($row->{$key} ?? null));
                     }

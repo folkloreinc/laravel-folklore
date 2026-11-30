@@ -145,6 +145,9 @@ class UpgradeCommand extends Command
                 $status = self::FAILURE;
             }
             foreach ($converted->models ?? [] as $model) {
+                if (! is_null($converted) && $model->records === 0 && $model->relations > 0) {
+                    $this->components->info("Synced the relations of {$model->relations} records of `{$model->model}`.");
+                }
                 if (! is_null($converted) && $model->records > 0) {
                     $this->components->info(sprintf(
                         'Converted the data of %d %s of `%s`: %d blocks put into their record%s.',
@@ -258,6 +261,17 @@ class UpgradeCommand extends Command
                 $this->line('  No blocks or parents to convert.');
             }
             foreach ($blocks->models as $model) {
+                if ($model->relations > 0) {
+                    $this->line(sprintf(
+                        '  %s the relations of %d records of `%s`: the media of their blocks, under the `json` handle.',
+                        $dryRun ? 'Would sync' : 'Syncs',
+                        $model->relations,
+                        $model->model,
+                    ));
+                }
+                if ($model->skipped > 0) {
+                    $this->line("  Leaves {$model->skipped} records of `{$model->model}` as they are: a block they reference has data that can't be read.");
+                }
                 if ($model->records === 0) {
                     $this->line("  Nothing to convert in `{$model->model}`.");
 
@@ -273,11 +287,14 @@ class UpgradeCommand extends Command
                     $model->parents > 0 ? ", and {$model->parents} `parent://` references as `page://`" : '',
                 ));
                 foreach ($model->paths as $path => $counts) {
-                    $this->line(sprintf('    %s: %d blocks, %d missing', $path, $counts['blocks'], $counts['missing']));
+                    $this->line(sprintf('    %s: %d blocks, %d missing', $path, $counts['blocks'], $counts['missing']).($counts['circular'] > 0 ? ", {$counts['circular']} to a parent" : ''));
                 }
             }
             if ($blocks->missing > 0) {
                 $this->line("  {$blocks->missing} `blocks://` references to blocks that don't exist are left out.");
+            }
+            if ($blocks->circular > 0) {
+                $this->line("  {$blocks->circular} `blocks://` references of blocks to one of their own parents are left out.");
             }
             foreach ($blocks->leftByOwner as $type => $count) {
                 $this->line("  {$count} rows of `blocks_pivot` of `{$type}` stay.");
