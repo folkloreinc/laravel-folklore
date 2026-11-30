@@ -8,7 +8,7 @@ use Folklore\JsonData\Schema\ObjectType;
 use Folklore\Pages\BlockLevel;
 
 /**
- * A quote of the articles' set of blocks, with an image.
+ * A quote, with an image, which articles and projects offer.
  */
 class QuoteBlock extends Block
 {

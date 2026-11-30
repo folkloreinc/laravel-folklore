@@ -4,10 +4,13 @@ namespace Folklore\Tests\Feature\Upgrade;
 
 use Folklore\Tests\Feature\Pages\BlocksPerModelTestCase;
 use Folklore\Tests\Feature\Pages\Fixtures\Article;
+use Folklore\Tests\Feature\Pages\Fixtures\BrokenSchema;
 use Folklore\Tests\Feature\Pages\Fixtures\Project;
+use Folklore\Tests\Feature\Pages\Fixtures\TextBlock;
 use Folklore\Upgrade\Checks\BlocksCheck;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Severity;
+use Folklore\Upgrade\Site;
 use Folklore\Upgrade\Upgrade;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -102,10 +105,10 @@ class BlocksCheckTest extends BlocksPerModelTestCase
         $this->assertSame(['block://'.$ids['blocks']['text'].': Folklore\\Models\\Page#'.$ids['page'].', '.Article::class.'#'.$ids['article']], $pivot->locations);
     }
 
-    public function test_it_compares_the_depth_with_the_set_and_lists_the_types()
+    public function test_it_compares_the_depth_with_the_schema_and_lists_the_types()
     {
         $this->legacySite();
-        config(['site.pages.blocks.depth' => 1]);
+        config(['site.blocks.depth' => 1]);
         $gallery = $this->block('gallery', ['images' => [], 'caption' => 'A']);
         $text = $this->block('text', ['body' => 'Nested']);
         $stack = $this->block('stack', ['blocks' => ['blocks://'.$text, 'blocks://'.$gallery]]);
@@ -113,8 +116,16 @@ class BlocksCheckTest extends BlocksPerModelTestCase
 
         $findings = $this->check();
 
-        $this->assertSame(['Folklore\\Models\\Page data.blocks: 2 levels, deeper than the 1 of the set `pages`'], $this->finding($findings, 'nested deeper than the depth of their set')->locations);
-        $this->assertSame(['gallery (1 blocks): set `pages`'], $this->finding($findings, 'have no class in their set')->locations);
+        $this->assertSame([
+            'Folklore\\Models\\Page data.blocks: 2 levels, deeper than the 1 of its schema',
+            Article::class.' data.blocks: 2 levels, deeper than the 1 of its schema',
+        ], $this->finding($findings, 'nested deeper than the depth of their list')->locations);
+        // A stack is not offered at a depth of 1; the blocks of blocks may be of any of the site's types
+        $this->assertSame([
+            'gallery (1 blocks): Folklore\\Models\\Page data.blocks (nested)',
+            'stack (2 blocks): Folklore\\Models\\Page data.blocks',
+            'stack (2 blocks): '.Article::class.' data.blocks',
+        ], $this->finding($findings, 'not offered by the list that holds them')->locations);
         $this->assertContains('gallery (1): caption, images', $this->finding($findings, 'keys stored in the data of each block type')->locations);
         $this->assertContains('quote (4): image, quote', $this->finding($findings, 'keys stored in the data of each block type')->locations);
     }
@@ -158,5 +169,29 @@ class BlocksCheckTest extends BlocksPerModelTestCase
         DB::table('blocks_pivot')->insert(['block_id' => $only, 'blockable_type' => Project::class, 'blockable_id' => $ids['project']]);
 
         $this->assertFalse($this->hasFinding($this->check(), 'can be dropped'));
+    }
+
+    public function test_a_schema_that_cant_be_read_is_breaking()
+    {
+        $this->legacySite();
+        $site = new Site(base_path(), $this->app['config'], $this->app['db'], models: [...self::MODELS, BrokenSchema::class]);
+
+        $findings = array_values([...(new BlocksCheck)->check($site)]);
+
+        $finding = $this->finding($findings, 'can\'t be read to find its blocks');
+        $this->assertSame(Severity::Breaking, $finding->severity);
+        $this->assertStringContainsString(BrokenSchema::class, $finding->message);
+    }
+
+    public function test_it_reports_the_deprecated_pages_blocks()
+    {
+        config(['site.blocks.types' => [], 'site.pages.blocks.types' => ['text' => TextBlock::class]]);
+        $deprecated = $this->finding($this->check(), '`site.pages.blocks` is deprecated');
+        $this->assertSame(Severity::Deprecated, $deprecated->severity);
+
+        config(['site.blocks.types' => ['text' => TextBlock::class]]);
+        $both = $this->finding($this->check(), '`site.pages.blocks` is ignored');
+        $this->assertSame(Severity::Todo, $both->severity);
+        $this->assertFalse($this->hasFinding($this->check(), 'is deprecated'));
     }
 }

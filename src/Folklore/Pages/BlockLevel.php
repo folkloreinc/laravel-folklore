@@ -2,21 +2,21 @@
 
 namespace Folklore\Pages;
 
-use Folklore\JsonData\Schema\Json;
-use Folklore\JsonData\Schema\ListType;
+use Folklore\JsonData\Schema\UnionType;
 
 /**
  * A level of blocks, given to the schema of each type (`DeclaresBlockSchema`): a type that
- * holds blocks gets them from `blocks()`, the blocks of the next level. Below the depth, a
- * type that asks for them isn't offered, as Panneau's `Blocks` field doesn't offer it
- * (docs/decisions/0022).
+ * holds blocks gets them from `blocks()`, the blocks of the next level, and may restrict their
+ * types (`->exceptTypes('stack')`), as the nested `Blocks` field of its Panneau type does
+ * (docs/decisions/0026). Below the depth, a type that asks for them isn't offered, as
+ * Panneau's `Blocks` field doesn't offer it (docs/decisions/0022).
  */
 final class BlockLevel
 {
     private bool $exceeded = false;
 
     /**
-     * @param  int  $level  The level, from 1 for the blocks of a page.
+     * @param  int  $level  The level, from 1 for the blocks of a model's list.
      * @param  int  $depth  The deepest level.
      */
     public function __construct(
@@ -26,18 +26,19 @@ final class BlockLevel
     ) {}
 
     /**
-     * The blocks of a block: a list of the next level's types.
+     * The blocks of a block: a list of the next level's types, all of the site's unless the
+     * type restricts them (`->exceptTypes('stack')`). The restriction of the list the block
+     * is in doesn't apply: a list of sections offers other types within them.
      */
-    public function blocks(): ListType
+    public function blocks(): BlocksType
     {
-        $union = $this->level < $this->depth ? $this->registry->union($this->level + 1, $this->depth) : null;
-        if (is_null($union)) {
+        $list = new BlocksType($this->registry, $this->level + 1, $this->depth);
+        // Below the depth, or when no type is offered at the next level, the list is of any value
+        if (! $list->getOf() instanceof UnionType) {
             $this->exceeded = true;
-
-            return Json::list(Json::any());
         }
 
-        return new BlocksType($this->registry->name(), $this->depth - $this->level, $union);
+        return $list;
     }
 
     /**

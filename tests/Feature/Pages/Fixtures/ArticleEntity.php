@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
- * An article, whose blocks are read as entities of the types of the `articles` set.
+ * An article, whose blocks are read as entities of their types.
  */
 class ArticleEntity implements Entity, HasModel
 {
@@ -31,7 +31,7 @@ class ArticleEntity implements Entity, HasModel
      */
     public function blocks(): Collection
     {
-        return BlockRegistry::of('articles')->toEntities(data_get($this->model->data, 'blocks', []));
+        return app(BlockRegistry::class)->toEntities(data_get($this->model->data, 'blocks', []));
     }
 
     /**
@@ -39,6 +39,6 @@ class ArticleEntity implements Entity, HasModel
      */
     public function sectionBlocks(int $section): Collection
     {
-        return BlockRegistry::of('articles')->toEntities(data_get($this->model->data, "sections.{$section}.blocks", []));
+        return app(BlockRegistry::class)->toEntities(data_get($this->model->data, "sections.{$section}.blocks", []));
     }
 }

@@ -7,31 +7,36 @@ use Folklore\Contracts\Pages\DeclaresBlockSchema;
 use Folklore\Entities\Block;
 use Folklore\JsonData\Schema\Json;
 use Folklore\JsonData\Schema\UnionType;
-use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * A set of block types (docs/decisions/0023, 0026): the entity class of each type, which
- * gives the schema of its data. A list of blocks is a list of their union, built down to
- * the set's depth, and read back as entities of their types.
+ * The block types of the site, `site.blocks.types` (docs/decisions/0023, 0026): the entity
+ * class of each type, which gives the schema of its data. A list of blocks, in the JSON of a
+ * page or of any model, is a list of their union (`Json::blocks()`), built down to
+ * `site.blocks.depth` levels, and read back as entities of their types. A model restricts
+ * the types of its lists in its schema (`Json::blocks()->onlyTypes([...])`).
  *
- * The pages' set, `site.pages.blocks`, is the singleton's. The other sets are named in
- * `site.blocks.sets`, each with its `types` and `depth`, and got with `BlockRegistry::of()`:
- * a model declares a list of a set's blocks with `Json::blocks('articles')`.
+ * `site.pages.blocks`, where alphas of 2.0 declared them, is read while `site.blocks.types`
+ * is empty, and is deprecated.
  */
 class BlockRegistry
 {
     /**
-     * The name of the pages' set, `site.pages.blocks`.
+     * The key of the block types and their depth.
      */
-    public const PAGES = 'pages';
+    public const CONFIG = 'site.blocks';
+
+    /**
+     * The deprecated key of the block types and their depth, read while `site.blocks.types`
+     * is empty.
+     */
+    public const DEPRECATED_CONFIG = 'site.pages.blocks';
 
     /**
      * The properties of every type, beside its own: written by the union (`type`) and by
-     * the pages repository (`id`).
+     * the repositories (`id`).
      */
     public const COMMON_PROPERTIES = ['id', 'handle'];
 
@@ -41,83 +46,29 @@ class BlockRegistry
     public const DEPTH = 3;
 
     /**
-     * The unions of the types, by level and depth.
+     * The unions of the types, by level, depth and types.
      *
      * @var array<string, UnionType|null>
      */
     private array $unions = [];
 
-    /**
-     * The registries of the other sets, by name.
-     *
-     * @var array<string, BlockRegistry>
-     */
-    private array $sets = [];
-
     public function __construct(
         private readonly Repository $config,
-        private readonly string $set = self::PAGES,
     ) {}
 
     /**
-     * The registry of a set: the pages' by default.
+     * The key the types and the depth are read from: `site.blocks`, or the deprecated
+     * `site.pages.blocks` when only it has types. When both have types, `site.blocks` wins.
      */
-    public static function of(?string $set = null): self
+    public static function configKey(Repository $config): string
     {
-        $registry = Container::getInstance()->make(self::class);
-
-        return $registry->set($set ?? self::PAGES);
-    }
-
-    /**
-     * The registry of another set, `site.blocks.sets.{name}`, or of the pages'.
-     */
-    public function set(string $name): self
-    {
-        if ($name === $this->set) {
-            return $this;
+        $types = $config->get(self::CONFIG.'.types');
+        if (is_array($types) && count($types) > 0) {
+            return self::CONFIG;
         }
-        if (array_key_exists($name, $this->sets)) {
-            return $this->sets[$name];
-        }
-        if ($name !== self::PAGES && ! is_array($this->config->get('site.blocks.sets.'.$name))) {
-            throw new InvalidArgumentException("There is no set of blocks [{$name}] in site.blocks.sets.");
-        }
+        $deprecated = $config->get(self::DEPRECATED_CONFIG.'.types');
 
-        return $this->sets[$name] = new self($this->config, $name);
-    }
-
-    /**
-     * The names of the sets: the pages' and those of `site.blocks.sets`.
-     *
-     * @return list<string>
-     */
-    public function sets(): array
-    {
-        $sets = [self::PAGES];
-        foreach ((array) $this->config->get('site.blocks.sets', []) as $name => $set) {
-            if (is_array($set) && ! in_array((string) $name, $sets, true)) {
-                $sets[] = (string) $name;
-            }
-        }
-
-        return $sets;
-    }
-
-    /**
-     * The name of this set.
-     */
-    public function name(): string
-    {
-        return $this->set;
-    }
-
-    /**
-     * The config key of this set: `site.pages.blocks`, or `site.blocks.sets.{name}`.
-     */
-    public function configKey(): string
-    {
-        return $this->set === self::PAGES ? 'site.pages.blocks' : 'site.blocks.sets.'.$this->set;
+        return is_array($deprecated) && count($deprecated) > 0 ? self::DEPRECATED_CONFIG : self::CONFIG;
     }
 
     /**
@@ -127,7 +78,7 @@ class BlockRegistry
      */
     public function types(): array
     {
-        $key = $this->configKey().'.types';
+        $key = self::configKey($this->config).'.types';
         $types = [];
         foreach ((array) $this->config->get($key, []) as $type => $class) {
             if (! is_string($class) || ! is_subclass_of($class, BlockContract::class) || ! is_subclass_of($class, DeclaresBlockSchema::class)) {
@@ -141,37 +92,43 @@ class BlockRegistry
 
     public function depth(): int
     {
-        $depth = $this->config->get($this->configKey().'.depth', self::DEPTH);
+        $depth = $this->config->get(self::configKey($this->config).'.depth', self::DEPTH);
 
         return is_int($depth) && $depth > 0 ? $depth : self::DEPTH;
     }
 
     /**
-     * A list of the blocks of this set, for a JSON schema: a list of the union of its
-     * types, down to its depth or to `$depth`, or a list of any value when it has none.
-     * `Json::blocks()` calls it.
+     * A list of blocks, for a JSON schema: a list of the union of the types, down to the
+     * depth or to `$depth`, or a list of any value when there is none. `Json::blocks()` calls
+     * it; restrict its types with `onlyTypes()` and `exceptTypes()`.
      */
     public function listSchema(?int $depth = null): BlocksType
     {
-        $depth = ! is_null($depth) && $depth > 0 ? $depth : $this->depth();
+        $list = new BlocksType($this, 1, $this->depth());
 
-        return new BlocksType($this->set, $depth, $this->union(1, $depth) ?? Json::any());
+        return ! is_null($depth) && $depth > 0 ? $list->depth($depth) : $list;
     }
 
     /**
      * The union of the types at a level, from 1 for the blocks of a list, with `id` and
-     * `handle` in each; null when no type is offered there. The set's depth by default.
+     * `handle` in each; null when no type is offered there. The depth of `site.blocks` and
+     * all the types by default.
+     *
+     * @param  list<string>|null  $types  The types offered at this level; those of the blocks of a block are their type's.
      */
-    public function union(int $level = 1, ?int $depth = null): ?UnionType
+    public function union(int $level = 1, ?int $depth = null, ?array $types = null): ?UnionType
     {
         $depth ??= $this->depth();
-        $key = $level.':'.$depth;
+        $key = $level.':'.$depth.':'.(is_null($types) ? '*' : implode(',', $types));
         if (array_key_exists($key, $this->unions)) {
             return $this->unions[$key];
         }
 
         $variants = [];
         foreach ($this->types() as $type => $class) {
+            if (! is_null($types) && ! in_array($type, $types, true)) {
+                continue;
+            }
             $blockLevel = new BlockLevel($this, $level, $depth);
             $schema = $class::blockSchema($blockLevel);
             if ($blockLevel->exceeded()) {
@@ -196,10 +153,8 @@ class BlockRegistry
     {
         $type = $block['type'] ?? null;
         $class = is_string($type) ? ($this->types()[$type] ?? Block::class) : Block::class;
-        $entity = new $class($block);
 
-        // Its own blocks are of this set
-        return $entity instanceof Block ? $entity->withBlockSet($this->set) : $entity;
+        return new $class($block);
     }
 
     /**
@@ -222,29 +177,14 @@ class BlockRegistry
     }
 
     /**
-     * Gives an id to each block that has none, at every level: `blk_` and a ULID.
+     * Gives an id to each block that has none, at every level, where the schema of its type
+     * declares blocks: `blk_` and a ULID. `BlocksType::withIds()` does it for a restricted list.
      *
      * @param  array<array-key, mixed>  $blocks
      * @return array<array-key, mixed>
      */
     public function withIds(array $blocks): array
     {
-        foreach ($blocks as $index => $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-            $id = $block['id'] ?? null;
-            if ((! is_string($id) && ! is_int($id)) || (string) $id === '') {
-                $block = ['id' => 'blk_'.strtolower((string) Str::ulid()), ...$block];
-            } else {
-                $block['id'] = (string) $id;
-            }
-            if (is_array($block['blocks'] ?? null)) {
-                $block['blocks'] = $this->withIds($block['blocks']);
-            }
-            $blocks[$index] = $block;
-        }
-
-        return $blocks;
+        return $this->listSchema()->withIds($blocks);
     }
 }

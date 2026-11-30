@@ -3,6 +3,7 @@
 namespace Folklore\Upgrade\Checks;
 
 use Folklore\Pages\BlockRegistry;
+use Folklore\Pages\InvalidBlockSchema;
 use Folklore\Upgrade\BlocksInventory;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Site;
@@ -15,6 +16,7 @@ use Throwable;
  * `folklore:upgrade` converts those of the pages and of the models that declare blocks.
  * It details what the conversion covers and what it can't: the rows of `blocks_pivot` by
  * owner type, the orphans, the broken references, the shared blocks, the depth and the types.
+ * It also reports the deprecated `site.pages.blocks`, and the schemas that can't be read.
  */
 class BlocksCheck implements Check
 {
@@ -27,6 +29,8 @@ class BlocksCheck implements Check
 
     public function check(Site $site): iterable
     {
+        yield from $this->config($site);
+
         try {
             $connection = $site->db->connection();
             if (! $connection instanceof Connection || ! $connection->getSchemaBuilder()->hasTable('blocks_pivot')) {
@@ -34,6 +38,13 @@ class BlocksCheck implements Check
             }
             $links = $connection->table('blocks_pivot')->count();
             $inventory = BlocksInventory::read($site, $connection);
+        } catch (InvalidBlockSchema $e) {
+            yield Finding::breaking(
+                $e->getMessage(),
+                'Fix the schema: `folklore:upgrade` can\'t find the blocks of the model, and stops.',
+            );
+
+            return;
         } catch (Throwable $e) {
             yield Finding::info('The database could not be read for `blocks` and `blocks_pivot`: '.$e->getMessage());
 
@@ -63,7 +74,7 @@ class BlocksCheck implements Check
         yield from $this->uncovered($inventory);
         yield from $this->broken($inventory);
         yield from $this->shared($inventory);
-        yield from $this->depths($site, $inventory);
+        yield from $this->depths($inventory);
         yield from $this->types($site, $inventory);
 
         $orphans = $inventory->orphans();
@@ -102,14 +113,14 @@ class BlocksCheck implements Check
         if ($links > 0) {
             yield Finding::todo(
                 "`blocks_pivot` links {$links} blocks to ".count($inventory->pivot).' owner types: 2.0 stores the blocks in the JSON of their records.',
-                '`folklore:upgrade` converts the blocks of the pages, and of the models that declare them in `site.blocks.models` or with `Json::blocks()` (decisions/0026). '.self::KEEP_TABLES,
+                '`folklore:upgrade` converts the blocks of the pages, and of the models that declare them with `Json::blocks()` in their schema (decisions/0026). '.self::KEEP_TABLES,
                 $locations,
             );
         }
         if (count($uncovered) > 0) {
             yield Finding::todo(
                 'Rows of `blocks_pivot` belong to models that declare no blocks: `folklore:upgrade` doesn\'t convert them.',
-                'Declare the paths of their blocks in `site.blocks.models` (`App\\Models\\Article::class => [\'data.blocks\']`), or `Json::blocks()` in their schema. '.self::KEEP_TABLES,
+                'Declare their blocks with `Json::blocks()` in their `jsonDataSchema()`: a model without a schema gets an open one (`Json::object([\'blocks\' => Json::blocks()])->additional()`) (docs/upgrade.md). '.self::KEEP_TABLES,
                 $uncovered,
             );
         }
@@ -126,7 +137,7 @@ class BlocksCheck implements Check
 
         yield Finding::todo(
             'JSON references blocks outside the paths that `folklore:upgrade` converts.',
-            'Declare these paths in `site.blocks.models`, with a `*` for the items of a list (`data.sections.*.blocks`). '.self::KEEP_TABLES,
+            'Declare these lists with `Json::blocks()` in the schema of their model (`\'sections\' => Json::list(Json::object([\'blocks\' => Json::blocks()]))`). '.self::KEEP_TABLES,
             array_map(fn (string $where, int $count) => "{$where}: {$count} references", array_keys($inventory->uncovered), $inventory->uncovered),
         );
     }
@@ -198,22 +209,43 @@ class BlocksCheck implements Check
     /**
      * @return iterable<Finding>
      */
-    protected function depths(Site $site, BlocksInventory $inventory): iterable
+    protected function config(Site $site): iterable
+    {
+        $deprecated = $site->config->get(BlockRegistry::DEPRECATED_CONFIG.'.types');
+        if (! is_array($deprecated) || count($deprecated) === 0) {
+            return;
+        }
+        if (BlockRegistry::configKey($site->config) === BlockRegistry::DEPRECATED_CONFIG) {
+            yield Finding::deprecated(
+                '`site.pages.blocks` is deprecated: the block types are the site\'s, in `site.blocks`, for the pages and the other models.',
+                'Move `types` and `depth` from `site.pages.blocks` to `site.blocks`.',
+            );
+        } else {
+            yield Finding::todo(
+                '`site.blocks.types` and the deprecated `site.pages.blocks.types` are both set: `site.pages.blocks` is ignored.',
+                'Move the types of `site.pages.blocks` that `site.blocks` lacks to it, then remove `site.pages.blocks`.',
+            );
+        }
+    }
+
+    /**
+     * @return iterable<Finding>
+     */
+    protected function depths(BlocksInventory $inventory): iterable
     {
         $deeper = [];
         $locations = [];
         foreach ($inventory->depths as $path => $found) {
-            $depth = $this->setDepth($site, $found['set']);
-            $locations[] = "{$path}: {$found['depth']} levels (set `{$found['set']}`: {$depth})";
-            if (! is_null($depth) && $found['depth'] > $depth) {
-                $deeper[] = "{$path}: {$found['depth']} levels, deeper than the {$depth} of the set `{$found['set']}`";
+            $locations[] = "{$path}: {$found['depth']} levels (schema: {$found['levels']})";
+            if ($found['depth'] > $found['levels']) {
+                $deeper[] = "{$path}: {$found['depth']} levels, deeper than the {$found['levels']} of its schema";
             }
         }
 
         if (count($deeper) > 0) {
             yield Finding::todo(
-                'Blocks are nested deeper than the depth of their set: the schema leaves the deepest ones untyped.',
-                'Raise `site.pages.blocks.depth`, or the `depth` of the set in `site.blocks.sets`.',
+                'Blocks are nested deeper than the depth of their list: the schema leaves the deepest ones untyped.',
+                'Raise `site.blocks.depth`, or the `depth()` of the model\'s `Json::blocks()`.',
                 $deeper,
             );
         } elseif (count($locations) > 0) {
@@ -226,48 +258,33 @@ class BlocksCheck implements Check
      */
     protected function types(Site $site, BlocksInventory $inventory): iterable
     {
+        try {
+            $registered = array_keys((new BlockRegistry($site->config))->types());
+        } catch (Throwable) {
+            $registered = null;
+        }
         $missing = [];
         $keys = [];
         foreach ($inventory->types() as $type => $found) {
             $keys[] = "{$type} ({$found['count']}): ".(count($found['keys']) > 0 ? implode(', ', $found['keys']) : 'no data');
-            foreach ($found['sets'] as $set) {
-                $types = $this->setTypes($site, $set);
+            foreach ($found['lists'] as $list) {
+                // The blocks of blocks may be of any type of the site
+                $types = str_ends_with($list, BlocksInventory::NESTED) ? $registered : ($inventory->depths[$list]['types'] ?? null);
                 if (! is_null($types) && ! in_array($type, $types, true)) {
-                    $missing[] = "{$type} ({$found['count']} blocks): set `{$set}`";
+                    $missing[] = "{$type} ({$found['count']} blocks): {$list}";
                 }
             }
         }
 
         if (count($missing) > 0) {
             yield Finding::todo(
-                'Block types found in the data have no class in their set: their blocks are read as `Folklore\\Entities\\Block`, untyped.',
-                'Add a class for each one to `site.pages.blocks.types`, or to the `types` of the set in `site.blocks.sets`: its `blockSchema()` declares the keys stored.',
+                'Block types found in the data are not offered by the list that holds them: their blocks are read as `Folklore\\Entities\\Block`, untyped, or fail its rules.',
+                'Add a class for each one to `site.blocks.types`, whose `blockSchema()` declares the keys stored, and offer it in the `Json::blocks()` of the model (`onlyTypes()`, `exceptTypes()`).',
                 $missing,
             );
         }
         if (count($keys) > 0) {
             yield Finding::info('The keys stored in the data of each block type, to write its `blockSchema()`.', null, $keys);
-        }
-    }
-
-    protected function setDepth(Site $site, string $set): ?int
-    {
-        try {
-            return (new BlockRegistry($site->config, $set))->depth();
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    /**
-     * @return list<string>|null
-     */
-    protected function setTypes(Site $site, string $set): ?array
-    {
-        try {
-            return array_keys((new BlockRegistry($site->config, $set))->types());
-        } catch (Throwable) {
-            return null;
         }
     }
 }

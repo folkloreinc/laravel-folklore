@@ -20,6 +20,11 @@ final class BlocksInventory
     /**
      * How many ids or locations a list keeps.
      */
+    /**
+     * The mark of the paths that reach blocks of blocks, in `lists`.
+     */
+    public const NESTED = ' (nested)';
+
     public const SAMPLE = 50;
 
     /**
@@ -61,19 +66,20 @@ final class BlocksInventory
     public array $owners = [];
 
     /**
-     * The deepest level of blocks found under each path of a model that holds blocks, with
-     * the set of the path.
+     * The deepest level of blocks found under each path of a model that holds blocks, as
+     * `Model attribute.path`, with the levels and the types its `Json::blocks()` offers.
      *
-     * @var array<string, array{depth: int, set: string}>
+     * @var array<string, array{depth: int, levels: int, types: list<string>}>
      */
     public array $depths = [];
 
     /**
-     * The sets of the blocks that the paths reach, by block id.
+     * The paths that reach each block, as `Model attribute.path`, by block id: with
+     * `NESTED` for the blocks of blocks, whose types the list doesn't restrict.
      *
      * @var array<int, array<string, true>>
      */
-    public array $sets = [];
+    public array $lists = [];
 
     /**
      * The blocks already converted: the ids of rows of `blocks` found as objects at the paths.
@@ -193,23 +199,23 @@ final class BlocksInventory
 
     /**
      * The types of the blocks that the paths reach, with how many blocks, the keys of their
-     * data, and the sets they are in.
+     * data, and the paths that reach them, as `Model attribute.path`.
      *
-     * @return array<string, array{count: int, keys: list<string>, sets: list<string>}>
+     * @return array<string, array{count: int, keys: list<string>, lists: list<string>}>
      */
     public function types(): array
     {
         $types = [];
         foreach ($this->blocks as $id => $block) {
             $type = $block['type'];
-            $types[$type] ??= ['count' => 0, 'keys' => [], 'sets' => []];
+            $types[$type] ??= ['count' => 0, 'keys' => [], 'lists' => []];
             $types[$type]['count']++;
             $types[$type]['keys'] = array_values(array_unique([...$types[$type]['keys'], ...$block['keys']]));
-            $types[$type]['sets'] = array_values(array_unique([...$types[$type]['sets'], ...array_keys($this->sets[$id] ?? [])]));
+            $types[$type]['lists'] = array_values(array_unique([...$types[$type]['lists'], ...array_keys($this->lists[$id] ?? [])]));
         }
         foreach ($types as $type => $found) {
             sort($found['keys']);
-            sort($found['sets']);
+            sort($found['lists']);
             $types[$type] = $found;
         }
         ksort($types);
@@ -330,8 +336,8 @@ final class BlocksInventory
     }
 
     /**
-     * The references at the paths of the models that hold blocks, with the depth and the
-     * sets they reach, and those elsewhere in their JSON.
+     * The references at the paths of the models that hold blocks, with the depth they reach
+     * and the blocks each path reaches, and those elsewhere in their JSON.
      */
     private function readOwners(): void
     {
@@ -341,14 +347,15 @@ final class BlocksInventory
                 continue;
             }
             $short = class_basename($owner->model);
-            foreach ($owner->fullPaths() as $path => $set) {
-                $this->depths["{$owner->model} {$path}"] = ['depth' => 0, 'set' => $set];
+            foreach ($owner->fullPaths() as $path => $list) {
+                $this->depths["{$owner->model} {$path}"] = ['depth' => 0, 'levels' => $list->getDepth(), 'types' => $list->getTypes()];
             }
             $this->rows($model, array_keys($owner->paths), function (string $attribute, array $data, string $key) use ($owner, $short) {
-                foreach ($owner->paths[$attribute] ?? [] as $path => $set) {
-                    $depths = &$this->depths["{$owner->model} {$attribute}.{$path}"];
-                    $data = BlockPaths::map($data, $path, function (array $blocks, string $concrete) use ($attribute, $set, $short, $key, &$depths) {
-                        $depths['depth'] = max($depths['depth'], $this->walkList($blocks, "{$short}#{$key} {$attribute}.{$concrete}", $set, 1, []));
+                foreach (array_keys($owner->paths[$attribute] ?? []) as $path) {
+                    $list = "{$owner->model} {$attribute}.{$path}";
+                    $depths = &$this->depths[$list];
+                    $data = BlockPaths::map($data, $path, function (array $blocks, string $concrete) use ($attribute, $list, $short, $key, &$depths) {
+                        $depths['depth'] = max($depths['depth'], $this->walkList($blocks, "{$short}#{$key} {$attribute}.{$concrete}", $list, 1, []));
 
                         // Left out of the search for references elsewhere
                         return [];
@@ -431,13 +438,13 @@ final class BlocksInventory
     }
 
     /**
-     * Walks a list of blocks at a path: records the references and the sets, and gives the
+     * Walks a list of blocks at a path: records the references and the blocks it reaches, and gives the
      * depth it reaches, through the rows of `blocks` and the blocks already converted.
      *
      * @param  array<array-key, mixed>  $items
      * @param  list<int>  $ancestors
      */
-    private function walkList(array $items, string $location, string $set, int $level, array $ancestors): int
+    private function walkList(array $items, string $location, string $list, int $level, array $ancestors): int
     {
         $depth = 0;
         foreach ($items as $item) {
@@ -446,7 +453,7 @@ final class BlocksInventory
                 if (is_int($converted) || (is_string($converted) && ctype_digit($converted))) {
                     $this->converted[(int) $converted] = true;
                 }
-                $nested = is_array($item['blocks'] ?? null) ? $this->walkList($item['blocks'], $location, $set, $level + 1, $ancestors) : 0;
+                $nested = is_array($item['blocks'] ?? null) ? $this->walkList($item['blocks'], $location, $list, $level + 1, $ancestors) : 0;
                 $depth = max($depth, 1 + $nested);
 
                 continue;
@@ -456,7 +463,7 @@ final class BlocksInventory
                 continue;
             }
             $this->references[$id][] = $location;
-            $depth = max($depth, 1 + $this->blockDepth($id, $set, [...$ancestors, $id]));
+            $depth = max($depth, 1 + $this->blockDepth($id, $list, [...$ancestors, $id], $level > 1));
         }
 
         return $depth;
@@ -467,16 +474,17 @@ final class BlocksInventory
      *
      * @param  list<int>  $ancestors
      */
-    private function blockDepth(int $id, string $set, array $ancestors): int
+    private function blockDepth(int $id, string $list, array $ancestors, bool $nested = false): int
     {
         if (! isset($this->blocks[$id])) {
             return 0;
         }
-        $this->sets[$id][$set] = true;
+        // The types of a block's blocks are not restricted by the list: they are noted apart
+        $this->lists[$id][$nested ? $list.self::NESTED : $list] = true;
         $depth = 0;
         foreach ($this->blocks[$id]['children'] as $child) {
             if (! in_array($child, $ancestors, true)) {
-                $depth = max($depth, 1 + $this->blockDepth($child, $set, [...$ancestors, $child]));
+                $depth = max($depth, 1 + $this->blockDepth($child, $list, [...$ancestors, $child], true));
             }
         }
 

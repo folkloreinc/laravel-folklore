@@ -15,6 +15,7 @@ use Folklore\Mediatheque\Concerns\HasMedias;
 use Folklore\Models\Concerns\SluggableWithFallback;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Support\Concerns\HasTypedEntity;
+use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -32,7 +33,7 @@ class Page extends Model implements HasJsonDataSchema, ToEntity
 
     /**
      * The data of a page (docs/decisions/0023): what its entity reads, its title,
-     * description, slug, image and parent, and its blocks, typed by `site.pages.blocks`.
+     * description, slug, image and parent, and its blocks, typed by `site.blocks`.
      * The root keeps other keys unless the map is enforced: a site's page model adds its
      * own properties to these (`...parent::jsonDataSchema($attribute)?->getProperties()`),
      * and closes it.
@@ -49,7 +50,7 @@ class Page extends Model implements HasJsonDataSchema, ToEntity
             'slug' => Json::string()->translatable(),
             'image' => self::media(),
             'parent' => Json::reference('page')->relation('parent'),
-            'blocks' => BlockRegistry::of()->listSchema(),
+            'blocks' => Container::getInstance()->make(BlockRegistry::class)->listSchema(),
         ]);
     }
 

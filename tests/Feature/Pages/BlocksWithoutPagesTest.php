@@ -16,27 +16,27 @@ use Illuminate\Database\Eloquent\Model;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * The sets of block types without the pages module, nor the packages of the modules: a site
- * whose blocks are not on pages (docs/decisions/0026).
+ * The block types without the pages module, nor the packages of the modules: a site whose
+ * blocks are not on pages (docs/decisions/0026).
  */
 #[Group('core')]
-class BlockSetsWithoutPagesTest extends TestCase
+class BlocksWithoutPagesTest extends TestCase
 {
     protected function modules(): array
     {
         return [];
     }
 
-    public function test_a_set_and_json_blocks_work_without_the_pages_module()
+    public function test_the_types_and_json_blocks_work_without_the_pages_module()
     {
-        config(['site.blocks.sets.news' => ['types' => ['note' => CoreNoteBlock::class]]]);
+        config(['site.blocks.types' => ['note' => CoreNoteBlock::class, 'other' => CoreNoteBlock::class]]);
 
-        $union = Json::blocks('news')->getOf();
+        $union = Json::blocks()->onlyTypes('note')->getOf();
 
         $this->assertInstanceOf(UnionType::class, $union);
         $this->assertSame(['note'], array_keys($union->getVariants()));
-        $this->assertInstanceOf(CoreNoteBlock::class, BlockRegistry::of('news')->toEntity(['type' => 'note']));
-        $this->assertSame(['data' => ['blocks' => 'news']], BlockPaths::of(new CoreNews));
+        $this->assertInstanceOf(CoreNoteBlock::class, $this->app->make(BlockRegistry::class)->toEntity(['type' => 'note']));
+        $this->assertSame(['blocks'], array_keys(BlockPaths::of(new CoreNews)['data']));
     }
 }
 
@@ -54,6 +54,6 @@ class CoreNews extends Model implements HasJsonDataSchema
 
     public function jsonDataSchema(string $attribute): ?ObjectType
     {
-        return $attribute === 'data' ? Json::object(['blocks' => Json::blocks('news')]) : null;
+        return $attribute === 'data' ? Json::object(['blocks' => Json::blocks()->onlyTypes('note')]) : null;
     }
 }

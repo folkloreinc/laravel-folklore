@@ -2,6 +2,7 @@
 
 namespace Folklore\Console;
 
+use Folklore\Pages\InvalidBlockSchema;
 use Folklore\Upgrade\ConfigChange;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\IsolatedLoader;
@@ -92,7 +93,14 @@ class UpgradeCommand extends Command
     protected function upgrade(Upgrade $upgrade, Site $site): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $plan = $upgrade->plan($site);
+        try {
+            $plan = $upgrade->plan($site);
+        } catch (InvalidBlockSchema $e) {
+            // The blocks of the model would be left out: nothing is written
+            $this->components->error('Nothing was upgraded: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->printPlan($plan, $dryRun);
 
         if ($dryRun || $plan->isEmpty()) {

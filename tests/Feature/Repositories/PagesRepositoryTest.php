@@ -31,7 +31,7 @@ class PagesRepositoryTest extends TestCase
 
         $app['config']->set('locale.locales', ['fr', 'en']);
         $app['config']->set('app.fallback_locale', 'fr');
-        $app['config']->set('site.pages.blocks.types', ['text' => TextBlock::class, 'stack' => StackBlock::class]);
+        $app['config']->set('site.blocks.types', ['text' => TextBlock::class, 'stack' => StackBlock::class]);
     }
 
     protected function setUp(): void

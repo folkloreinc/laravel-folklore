@@ -21,7 +21,7 @@ class BlocksConversionTest extends JsonDataTestCase
     {
         parent::setUp();
 
-        config(['site.pages.blocks.types' => ['text' => TextBlock::class, 'stack' => StackBlock::class]]);
+        config(['site.blocks.types' => ['text' => TextBlock::class, 'stack' => StackBlock::class]]);
     }
 
     private function site(): Site

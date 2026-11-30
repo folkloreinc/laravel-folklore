@@ -6,6 +6,7 @@ use Folklore\Eloquent\MediaUsagesSync;
 use Folklore\Models\Page;
 use Folklore\Tests\Feature\Pages\BlocksPerModelTestCase;
 use Folklore\Tests\Feature\Pages\Fixtures\Article;
+use Folklore\Tests\Feature\Pages\Fixtures\BrokenSchema;
 use Folklore\Tests\Feature\Pages\Fixtures\Project;
 use Folklore\Tests\Feature\Pages\Fixtures\QuoteBlock;
 use Folklore\Upgrade\SharedBlocks;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * `folklore:upgrade` converts the blocks of models other than pages, at the paths their schema
- * or `site.blocks.models` declares, two levels deep (docs/decisions/0026).
+ * declares with `Json::blocks()`, two levels deep (docs/decisions/0026).
  */
 class BlocksPerModelConversionTest extends BlocksPerModelTestCase
 {
@@ -107,21 +108,31 @@ class BlocksPerModelConversionTest extends BlocksPerModelTestCase
     {
         $ids = $this->legacySite();
 
-        $this->artisan('folklore:upgrade', ['--dry-run' => true])
+        $this->artisan('folklore:upgrade', ['--dry-run' => true, '--model' => self::MODELS])
             ->expectsOutputToContain('Would convert the data of 1 records of `'.Article::class.'`: 3 blocks of `blocks` put into their record, at every level.')
             ->expectsOutputToContain('data.sections.*.blocks: 1 blocks, 1 missing')
             ->expectsOutputToContain('1 rows of `blocks_pivot` of `App\\Models\\Other` stay.')
             ->assertSuccessful();
 
         DB::table('block_projects')->insert(['data' => json_encode(['sections' => [['blocks' => ['blocks://'.$ids['blocks']['project']]]]])]);
-        $this->artisan('folklore:upgrade', ['--force' => true])
+        $this->artisan('folklore:upgrade', ['--force' => true, '--model' => self::MODELS])
             ->expectsOutputToContain('The blocks were not converted')
             ->assertFailed();
         $this->assertSame('block://'.$ids['blocks']['stack'], json_decode((string) DB::table('block_articles')->value('data'), true)['blocks'][0]);
 
-        $this->artisan('folklore:upgrade', ['--force' => true, '--copy-shared-blocks' => true])
+        $this->artisan('folklore:upgrade', ['--force' => true, '--copy-shared-blocks' => true, '--model' => self::MODELS])
             ->expectsOutputToContain('Converted the data of 2 records of `'.Project::class.'`: 2 blocks put into their record.')
             ->assertSuccessful();
         $this->assertSame((string) $ids['blocks']['stack'], json_decode((string) DB::table('block_articles')->value('data'), true)['blocks'][0]['id']);
+    }
+
+    public function test_a_schema_that_cant_be_read_stops_the_upgrade_before_it_writes()
+    {
+        $ids = $this->legacySite();
+
+        $this->artisan('folklore:upgrade', ['--force' => true, '--model' => [...self::MODELS, BrokenSchema::class]])
+            ->expectsOutputToContain('Nothing was upgraded')
+            ->assertFailed();
+        $this->assertSame('block://'.$ids['blocks']['stack'], json_decode((string) DB::table('block_articles')->value('data'), true)['blocks'][0]);
     }
 }

@@ -62,6 +62,7 @@ use Folklore\Support\Concerns\RegistersBindings;
 use Folklore\Support\Csv;
 use Folklore\Support\OffsetPaginator;
 use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Http\Kernel;
@@ -229,9 +230,9 @@ class ServiceProvider extends BaseServiceProvider
             JsonData::syncUsing(Closure::fromCallable($mediaUsages), Closure::fromCallable([$mediaUsages, 'synced']));
         }
 
-        // Json::blocks(): a list of the blocks of a set of types, the pages' by default
-        // (docs/decisions/0026)
-        Json::macro('blocks', fn (?string $set = null, ?int $depth = null): BlocksType => BlockRegistry::of($set)->listSchema($depth));
+        // Json::blocks(): a list of blocks of the site's types, in any model's schema, which
+        // `onlyTypes()` and `exceptTypes()` restrict (docs/decisions/0026)
+        Json::macro('blocks', fn (?int $depth = null): BlocksType => Container::getInstance()->make(BlockRegistry::class)->listSchema($depth));
 
         if ($this->moduleEnabled('pages')) {
             JsonReferencesRewriteCommand::discoverUsing(fn () => [Page::class, Block::class]);
@@ -254,7 +255,7 @@ class ServiceProvider extends BaseServiceProvider
             );
         }
 
-        // The sets of block types, of the pages and of the site's other models
+        // The block types of the site, for the pages and the other models (docs/decisions/0026)
         $this->app->singleton(BlockRegistry::class);
 
         if ($this->moduleEnabled('pages')) {

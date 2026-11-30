@@ -16,23 +16,21 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Blocks in models other than pages (docs/decisions/0026): the pages' set (`text`, `stack`),
- * the `articles` set (`quote`, `stack`), articles that declare their blocks with
- * `Json::blocks('articles')`, and projects whose blocks are declared in `site.blocks.models`.
+ * Blocks in models other than pages (docs/decisions/0026): the site's types (`text`, `stack`,
+ * `quote`), articles that declare their blocks with `Json::blocks()` restricted to `quote`
+ * and `stack`, two levels deep, and projects with the open schema a 1.1 model gets before
+ * the conversion, whose sections hold quotes.
  */
 abstract class BlocksPerModelTestCase extends JsonDataTestCase
 {
+    protected const MODELS = [Article::class, Project::class];
+
     protected function setUp(): void
     {
         parent::setUp();
 
         config([
-            'site.pages.blocks.types' => ['text' => TextBlock::class, 'stack' => StackBlock::class],
-            'site.blocks.sets.articles' => ['types' => ['quote' => QuoteBlock::class, 'stack' => StackBlock::class], 'depth' => 2],
-            'site.blocks.models' => [
-                Article::class => ['data.blocks' => 'articles'],
-                Project::class => ['data.sections.*.blocks' => 'articles'],
-            ],
+            'site.blocks.types' => ['text' => TextBlock::class, 'stack' => StackBlock::class, 'quote' => QuoteBlock::class],
         ]);
 
         Schema::create('block_articles', function (Blueprint $table) {
@@ -49,9 +47,12 @@ abstract class BlocksPerModelTestCase extends JsonDataTestCase
         });
     }
 
+    /**
+     * The site, whose models are the articles and the projects, as `--model` gives them.
+     */
     protected function site(): Site
     {
-        return new Site(base_path(), $this->app['config'], $this->app['db']);
+        return new Site(base_path(), $this->app['config'], $this->app['db'], models: self::MODELS);
     }
 
     protected function block(string $type, array $data = [], ?string $handle = null): int

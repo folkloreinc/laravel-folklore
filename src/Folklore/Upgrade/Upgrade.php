@@ -5,6 +5,7 @@ namespace Folklore\Upgrade;
 use Folklore\Eloquent\MediaUsagesSync;
 use Folklore\JsonData\JsonDataCast;
 use Folklore\Pages\BlockPaths;
+use Folklore\Pages\InvalidBlockSchema;
 use Folklore\ServiceProvider;
 use Folklore\Upgrade\Checks\BlocksCheck;
 use Folklore\Upgrade\Checks\MediasCheck;
@@ -63,7 +64,7 @@ class Upgrade
             if ($blocks->left > 0) {
                 $notes[] = Finding::todo(
                     "{$blocks->left} rows of `blocks_pivot` link blocks that no converted record references, or blocks of models that don't declare blocks: they aren't converted, and `blocks` and `blocks_pivot` stay.",
-                    'Declare the paths of the blocks of these models in `site.blocks.models`, or `Json::blocks()` in their schema, then run `folklore:upgrade` again; `folklore:upgrade --check` details them (decisions/0026).',
+                    'Declare the blocks of these models with `Json::blocks()` in their `jsonDataSchema()`, then run `folklore:upgrade` again; `folklore:upgrade --check` details them (decisions/0026).',
                     array_map(fn (string $type, int $count) => "{$type}: {$count} rows", array_keys($blocks->leftByOwner), $blocks->leftByOwner),
                 );
             }
@@ -301,8 +302,8 @@ class Upgrade
 
     /**
      * Converts the JSON of the models that hold blocks (decisions/0023, 0026): the pages
-     * model, those of `site.blocks.models` and the site's models whose schema declares
-     * `Json::blocks()`. Each `block://` or `blocks://` reference at their paths, at every
+     * model and the site's models whose schema declares `Json::blocks()`. Each `block://`
+     * or `blocks://` reference at their paths, at every
      * level, becomes the block's object, from its row of `blocks` (its id, as a string, its
      * type, its handle and its data), and a page's `parent://` becomes `page://`. Soft-deleted
      * records are converted too. Then the relations of each record are synced: the media of
@@ -312,6 +313,7 @@ class Upgrade
      * it refuses (`SharedBlocks`) unless `$copyShared`. Null when no model holds blocks.
      *
      * @throws SharedBlocks
+     * @throws InvalidBlockSchema When the schema of a model can't be read.
      */
     public function convertBlocks(Site $site, bool $write, bool $copyShared = false): ?BlocksConversion
     {

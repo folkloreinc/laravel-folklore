@@ -10,23 +10,25 @@ use Folklore\JsonData\Schema\MapType;
 use Folklore\JsonData\Schema\ObjectType;
 use Folklore\JsonData\Schema\Type;
 use Folklore\JsonData\Schema\UnionType;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 /**
  * Where the blocks of a model are, in its JSON attributes (docs/decisions/0026): the lists of
- * blocks of its `jsonDataSchema()` (`Json::blocks()`), and the paths that `site.blocks.models`
- * declares for it, such as `data.sections.*.blocks`, with a `*` for each item of a list.
+ * blocks of its `jsonDataSchema()` (`Json::blocks()`), at paths such as `sections.*.blocks`,
+ * with a `*` for each item of a list or a map.
  */
 final class BlockPaths
 {
     /**
-     * The paths of the blocks of a model, by JSON attribute, with the set of each.
+     * The lists of blocks of a model, by JSON attribute and path within it. A schema that
+     * can't be read throws: the blocks of the model would be left out.
      *
-     * @return array<string, array<string, string>> The set of each path, by path within the attribute.
+     * @return array<string, array<string, BlocksType>>
+     *
+     * @throws InvalidBlockSchema
      */
-    public static function of(Model $model, ?Repository $config = null): array
+    public static function of(Model $model): array
     {
         $paths = [];
         foreach ($model->getCasts() as $attribute => $cast) {
@@ -36,47 +38,28 @@ final class BlockPaths
             }
             try {
                 $schema = JsonData::schema($model, (string) $attribute);
-            } catch (Throwable) {
-                $schema = null;
+            } catch (Throwable $e) {
+                throw InvalidBlockSchema::of($model, (string) $attribute, $e);
             }
-            if (! is_null($schema)) {
-                self::walk($schema, [], $paths[(string) $attribute]);
+            $found = is_null($schema) ? [] : self::in($schema);
+            if (count($found) > 0) {
+                $paths[(string) $attribute] = $found;
             }
         }
 
-        foreach (self::declared($model, $config) as $attribute => $declared) {
-            $paths[$attribute] = [...$paths[$attribute] ?? [], ...$declared];
-        }
-
-        return array_filter($paths, fn (?array $found) => is_array($found) && count($found) > 0);
+        return $paths;
     }
 
     /**
-     * The paths that `site.blocks.models` declares for a model's class or one of its parents:
-     * a list of paths (`data.blocks`), or the set of each path
-     * (`'data.blocks' => 'articles'`), the pages' set by default.
+     * The lists of blocks under a node of a schema, by path, with a `*` for each item of a
+     * list or a map. A list of blocks is not walked into: the blocks of its blocks are its own.
      *
-     * @return array<string, array<string, string>>
+     * @return array<string, BlocksType>
      */
-    public static function declared(Model|string $model, ?Repository $config = null): array
+    public static function in(Type $node): array
     {
-        $config ??= config();
         $paths = [];
-        foreach ((array) $config->get('site.blocks.models', []) as $class => $declared) {
-            if (! is_string($class) || ! is_a($model, $class, true)) {
-                continue;
-            }
-            foreach ((array) $declared as $path => $set) {
-                if (is_int($path)) {
-                    [$path, $set] = [$set, BlockRegistry::PAGES];
-                }
-                if (! is_string($path) || ! str_contains($path, '.') || ! is_string($set)) {
-                    continue;
-                }
-                [$attribute, $path] = explode('.', $path, 2);
-                $paths[$attribute][$path] = $set;
-            }
-        }
+        self::walk($node, [], $paths);
 
         return $paths;
     }
@@ -108,12 +91,12 @@ final class BlockPaths
 
     /**
      * @param  list<string>  $segments
-     * @param  array<string, string>|null  $paths
+     * @param  array<string, BlocksType>  $paths
      */
-    private static function walk(Type $node, array $segments, ?array &$paths): void
+    private static function walk(Type $node, array $segments, array &$paths): void
     {
         if ($node instanceof BlocksType) {
-            $paths[implode('.', $segments)] = $node->set;
+            $paths[implode('.', $segments)] = $node;
 
             return;
         }

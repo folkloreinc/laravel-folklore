@@ -137,7 +137,7 @@ class Page implements HasModel, PageContract
     }
 
     /**
-     * The page's blocks, from its data, as entities of their types (`site.pages.blocks`).
+     * The page's blocks, from its data, as entities of their types (`site.blocks`).
      */
     public function blocks(): Collection
     {

@@ -162,10 +162,10 @@ class Medias extends \Folklore\Panneau\Resources\Medias {}
 | The users' fields, a unique email, a password field | `Users`, whose password the users repository hashes |
 | A `MediathequeResource` with the largest `maxSize()` of its types | `Medias`; override `mediaTypes()` |
 | The labels in the site's translations | `folklore::panneau.*`, in French and English |
-| Block types registered with `BlockTypes::register()`, and their entities | The standard types of `Folklore\Entities\Blocks`, extended by the site's classes in `site.pages.blocks.types`, which give their fields to the admin; keep `register()` for the site's other types |
+| Block types registered with `BlockTypes::register()`, and their entities | The standard types of `Folklore\Entities\Blocks`, extended by the site's classes in `site.blocks.types`, which give their fields to the admin; keep `register()` for the site's other types |
 | Policies on a `role` column | `DefaultRoles::ROLES`, `UserRoleStore` and the policies of `Folklore\Panneau\Policies`, on the roles module of `laravel-panneau` |
 
-`php artisan folklore:install --dry-run` lists what the site lacks, and the site's classes that don't extend the package's yet, which it never rewrites; without `--dry-run`, it writes the missing classes and wires them (`site.repositories`, `site.pages.blocks.types`, `Panneau::resources()`).
+`php artisan folklore:install --dry-run` lists what the site lacks, and the site's classes that don't extend the package's yet, which it never rewrites; without `--dry-run`, it writes the missing classes and wires them (`site.repositories`, `site.blocks.types`, `Panneau::resources()`).
 
 A page's data stored by a site's block types with the same ids (`text`, `image`…) is read by the standard types when their properties match: compare their `blockSchema()` with the site's before replacing them, and keep the site's own subclass for the properties it adds.
 
@@ -192,12 +192,12 @@ The crop chosen in the admin for an image of a block is kept by the standard ima
 
 ### Pages and blocks
 
-Since 2.0.0-alpha.9, the pages module stores a page's blocks in its `data.blocks`, typed by `site.pages.blocks` ([decisions/0023](decisions/0023-blocks-in-the-page.md)), and pages refer to pages with the `page` key, mapped to `site.pages.model`.
+Since 2.0.0-alpha.9, the pages module stores a page's blocks in its `data.blocks`, typed by `site.blocks` ([decisions/0023](decisions/0023-blocks-in-the-page.md), [0026](decisions/0026-blocks-in-other-models.md); `site.pages.blocks` up to alpha.17, still read while `site.blocks.types` is empty and deprecated: move its `types` and `depth` to `site.blocks`), and pages refer to pages with the `page` key, mapped to `site.pages.model`.
 
 | 1.x, and 2.0 up to alpha.8 | 2.0 |
 |---|---|
 | Rows of `blocks`, linked through `blocks_pivot`, and `blocks://12` in `data.blocks` | The blocks' objects in `data.blocks`, each with `id`, `type` and `handle` |
-| `$entitiesByType` on the site's `Block` model | `site.pages.blocks.types`: the entity class of each type, which extends `Folklore\Entities\Block` and declares its data (`blockSchema()`) |
+| `$entitiesByType` on the site's `Block` model | `site.blocks.types`: the entity class of each type, which extends `Folklore\Entities\Block` and declares its data (`blockSchema()`) |
 | A block entity built from its model (`$this->model->handle`) | Built from its object: `handle()`, `data()`, `blocks()` |
 | `parent://12` | `page://12` |
 | `Folklore\Models\Page::getJsonDataRelations()` | `jsonDataSchema()`: `title`, `description`, `slug`, `image`, `parent` and `blocks`; a site's page model adds its own properties |
@@ -220,40 +220,56 @@ public function jsonDataSchema(string $attribute): ?ObjectType
 
 ### Blocks of other models
 
-A 1.1 site can attach blocks to any model through `blocks_pivot`. Since 2.0.0-alpha.18, their blocks go into the model's JSON as a page's do ([decisions/0026](decisions/0026-blocks-in-other-models.md)):
+A 1.1 site can attach blocks to any model through `blocks_pivot`. Since 2.0.0-alpha.18, their blocks go into the model's JSON as a page's do, with the site's block types ([decisions/0026](decisions/0026-blocks-in-other-models.md)):
 
-1. **Declare where they go.** The models without a schema yet declare the paths of their blocks in `site.blocks.models`, with the attribute and a `*` for each item of a list; a model with a schema declares them with `Json::blocks()`, and both add up. A path takes the pages' types unless it names another set:
+1. **Move the types.** The block types are the site's, in `site.blocks`, for the pages and the other models. A site of an earlier alpha moves `site.pages.blocks` there; it is still read while `site.blocks.types` is empty, and `--check` reports it.
 
    ```php
    // config/site.php
    'blocks' => [
-       'sets' => [
-           'articles' => ['types' => ['quote' => App\Entities\Blocks\Quote::class], 'depth' => 2],
+       'types' => [
+           'text' => App\Entities\Blocks\Text::class,
+           'quote' => App\Entities\Blocks\Quote::class,
+           'stack' => App\Entities\Blocks\Stack::class,
        ],
-       'models' => [
-           App\Models\Article::class => ['data.blocks', 'data.sections.*.blocks'],
-           App\Models\Project::class => ['data.blocks' => 'articles'],
-       ],
+       'depth' => 3,
    ],
    ```
 
+2. **Declare where they go**, in the schema of each model that holds blocks, with `Json::blocks()` at each list, and a list or a map around it for the lists in the items of a list. A model offers all the types unless it restricts them, with the words of the Panneau `Blocks` field. A model of a 1.1 site has no schema yet: give it an open one, with only its lists of blocks, before the conversion. `additional()` keeps the rest of its data as it is, and `folklore:upgrade` finds its blocks there:
+
    ```php
-   // A model with a schema
-   'blocks' => Json::blocks('articles'),
-   'sections' => Json::list(Json::object(['title' => Json::string(), 'blocks' => Json::blocks('articles')])),
+   use Folklore\JsonData\Contracts\HasJsonDataSchema;
+   use Folklore\JsonData\JsonDataCast;
+
+   class Article extends Model implements HasJsonDataSchema
+   {
+       protected $casts = ['data' => JsonDataCast::class];
+
+       public function jsonDataSchema(string $attribute): ?ObjectType
+       {
+           return $attribute === 'data' ? Json::object([
+               'blocks' => Json::blocks()->onlyTypes('quote', 'stack'),
+               'sections' => Json::list(Json::object([
+                   'blocks' => Json::blocks()->exceptTypes('stack')->depth(2),
+               ])->additional()),
+           ])->additional() : null;
+       }
+   }
    ```
 
-2. **Check.** `php artisan folklore:upgrade --check` lists the rows of `blocks_pivot` by owner type, and those that no declared model covers: declare them, or accept to lose them. Fix the shared blocks, or plan `--copy-shared-blocks`. Raise the depth of a set, and add a class for each type, where it says so.
-3. **Convert.** `php artisan folklore:upgrade --dry-run`, compared with a count made by hand, then `php artisan folklore:upgrade`, on every database.
-4. **Give ids.** The repository of each model with blocks uses `Folklore\Repositories\Concerns\GivesBlockIds`, as the pages repository does, and its entities read their blocks with `BlockRegistry::of('articles')->toEntities(...)`.
-5. **Drop the tables** once `folklore:upgrade --check` says that `blocks` and `blocks_pivot` can be dropped, on every database.
+   The restriction is the list's: the blocks of a stack are all the types, unless the stack restricts them in its `blockSchema()` (`$level->blocks()->exceptTypes('stack')`). The admin's field says the same (`Blocks::make('blocks')->onlyTypes('quote', 'stack')`). A schema that can't be read stops `folklore:upgrade` before it writes.
+3. **Check.** `php artisan folklore:upgrade --check` lists the rows of `blocks_pivot` by owner type, and those of models whose schema declares no blocks: declare them, or accept to lose them. Fix the shared blocks, or plan `--copy-shared-blocks`. Raise the depth, and add or offer a type, where it says so. A model that isn't in the site's code is given with `--model`.
+4. **Convert.** `php artisan folklore:upgrade --dry-run`, compared with a count made by hand, then `php artisan folklore:upgrade`, on every database.
+5. **Give ids.** The repository of each model with blocks uses `Folklore\Repositories\Concerns\GivesBlockIds`, as the pages repository does, and its entities read their blocks with `app(BlockRegistry::class)->toEntities(...)`.
+6. **Drop the tables** once `folklore:upgrade --check` says that `blocks` and `blocks_pivot` can be dropped, on every database.
 
 | 1.x, and 2.0 up to alpha.17 | 2.0 |
 |---|---|
-| `$model->blocks()`, a `morphToMany` through `blocks_pivot` | The blocks' objects at the model's paths, read with `BlockRegistry::of($set)->toEntities()` |
-| One set of types, `site.pages.blocks.types`, with the pages module | Named sets in `site.blocks.sets`, beside the pages' set, with or without the pages module |
-| `Json::list(app(BlockRegistry::class)->union() ?? Json::any())` | `Json::blocks()`, `Json::blocks('articles', depth: 2)` |
-| Ids given by the pages repository only | `GivesBlockIds` in any repository |
+| `$model->blocks()`, a `morphToMany` through `blocks_pivot` | The blocks' objects in the model's JSON, read with `app(BlockRegistry::class)->toEntities()` |
+| `site.pages.blocks.types`, with the pages module | `site.blocks.types`, with or without the pages module |
+| `Json::list(app(BlockRegistry::class)->union() ?? Json::any())` | `Json::blocks()`, `Json::blocks()->onlyTypes('quote')->depth(2)` |
+| Ids given by the pages repository only, under `blocks` | `GivesBlockIds` in any repository, wherever the type's schema declares blocks |
 
 ### JSON data
 

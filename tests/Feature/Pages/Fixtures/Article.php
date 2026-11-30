@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A model other than pages whose schema declares blocks of the `articles` set: at
- * `data.blocks`, and in each of its sections, at `data.sections.*.blocks`.
+ * A model other than pages whose schema declares blocks, restricted to quotes and stacks,
+ * two levels deep: at `data.blocks`, and in each of its sections, at `data.sections.*.blocks`.
  */
 class Article extends Model implements HasJsonDataSchema, ToEntity
 {
@@ -31,10 +31,10 @@ class Article extends Model implements HasJsonDataSchema, ToEntity
     {
         return $attribute === 'data' ? Json::object([
             'title' => Json::string(),
-            'blocks' => Json::blocks('articles'),
+            'blocks' => Json::blocks()->onlyTypes('quote', 'stack')->depth(2),
             'sections' => Json::list(Json::object([
                 'title' => Json::string(),
-                'blocks' => Json::blocks('articles'),
+                'blocks' => Json::blocks()->onlyTypes(['quote', 'stack'])->depth(2),
             ])),
         ]) : null;
     }
