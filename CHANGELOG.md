@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Changed
+
+- `config/site.php` documents every key in its own comment block, with the `Modules` block before `modules`, and gains the keys that the package read without listing them: `medias.references.accept` (`null`), `medias.references.other_key` (`true`) and `medias.download.allowed_hosts` (`null`), with their defaults, and `medias.download.max_size`, in a comment, since a value would replace the medias repository's `$downloadMaxSize` (1 GB) ([#116](https://github.com/folkloreinc/laravel-folklore/issues/116)). Nothing changes for a site: the defaults are those of the code. A site that publishes its config can copy them.
+
 ### Fixed
 
 - `folklore:upgrade --check` no longer reports the classes that the `panneau` module gained since the check was written as removed 1.x code: `Resources\Pages`, `Resources\Users`, `Resources\Medias`, `Resources\Concerns\EditsFields`, the policies, the roles and the `Role` field ([#197](https://github.com/folkloreinc/laravel-folklore/issues/197)). Without Panneau 5, `Folklore\Panneau\Resources\Medias` is reported as the 1.x resource, with the 1.x fields of the same names.

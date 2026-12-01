@@ -6,30 +6,62 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Modules
+    | Locales
     |--------------------------------------------------------------------------
     |
-    | The modules of laravel-folklore that this site uses. A module that is off
-    | registers and boots nothing: no binding, macro, middleware, auth provider
-    | or command. A module that is on checks that the packages it needs are
-    | installed. See docs/architecture.md, "Configuration and modules".
+    | The locales of translatable values in JSON data schemas
+    | (`Json::string()->translatable()`). Null: laravel-locale's `locale.locales`
+    | when it is set, else laravel-json-data's `json-data.locales`.
     |
     */
 
-    // The locales of translatable values in JSON data schemas
-    // (`Json::string()->translatable()`). Null: laravel-locale's `locale.locales` when it
-    // is set, else laravel-json-data's `json-data.locales`.
     'locales' => null,
 
-    // The site's repositories, by contract: each contract, the package's ones included, is
-    // bound to its class (`folklore:install` writes those of the standard resources).
+    /*
+    |--------------------------------------------------------------------------
+    | Repositories
+    |--------------------------------------------------------------------------
+    |
+    | The site's repositories, by contract: each contract, the package's ones
+    | included, is bound to its class (`folklore:install` writes those of the
+    | standard resources).
+    |
+    */
+
     'repositories' => [],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Medias
+    |--------------------------------------------------------------------------
+    |
+    | The settings of the medias module: the references to medias in JSON data,
+    | the JSON shape of medias, the URLs of image sizes, and the downloads of
+    | medias from URLs. See docs/json-data.md, "Media references".
+    |
+    */
 
     'medias' => [
         // The key written for media references in JSON data: `media` (`media://med_…`,
         // by uid) for new projects, `medias` (`medias://12`, by id) for sites upgraded
         // from 1.x, whose front ends read it. Both are read.
         'reference_key' => 'media',
+
+        'references' => [
+            // The forms of values that `MediaReferences::prepare()` takes for a media
+            // path, from `MediaReferences::FORMS`: `model`, `reference`, `uid`,
+            // `legacy_id`, `file` (ingested) and `url` (downloaded, then ingested). Null:
+            // `MediaReferences::STRICT` (`model`, `reference`, `uid`) under
+            // `JsonData::enforceMap()`, and every form otherwise, as in 1.x. When URLs
+            // are accepted, set `download.allowed_hosts`.
+            'accept' => null,
+
+            // Whether the key other than `reference_key` is mapped too, so that its
+            // references keep resolving: `medias://12` for a new project, `media://med_…`
+            // for an upgraded site. False: only `reference_key` is mapped, as for a
+            // project that only wants `media://` references.
+            'other_key' => true,
+        ],
 
         // The JSON shape of `Http\Resources\MediaResource`: `legacy`, the shape of 1.1, which
         // front ends written for 1.x read, until 3.0; `canonical`, laravel-mediatheque's, for
@@ -42,7 +74,30 @@ return [
         // `Route::imageLegacy()` serves, with 1.1's dimensions, for sites upgraded from 1.x
         // until they move to presets and `Route::image()`.
         'image_urls' => 'presets',
+
+        // The downloads of medias from URLs, by the medias repository (`download()`), and so
+        // by media references that accept URLs.
+        'download' => [
+            // The hosts that medias can be downloaded from, as a list or a comma-separated
+            // string (`*` matches any characters, as in `*.example.com`). Redirects must
+            // stay on these hosts too. Null: every host.
+            'allowed_hosts' => null,
+
+            // The maximum size of a downloaded file, in bytes, or null for no limit. When it
+            // is not set, the limit is the repository's `$downloadMaxSize`, 1 GB, which a
+            // subclass can change:
+            // 'max_size' => 1024 * 1024 * 1024,
+        ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pages
+    |--------------------------------------------------------------------------
+    |
+    | The settings of the pages module: the routes and the model of pages.
+    |
+    */
 
     'pages' => [
         // The names of the routes of pages, without their locale: the home page, a page
@@ -63,18 +118,40 @@ return [
 
     ],
 
-    // Blocks in the JSON of pages and other models, with or without the pages module.
+    /*
+    |--------------------------------------------------------------------------
+    | Blocks
+    |--------------------------------------------------------------------------
+    |
+    | Blocks in the JSON of pages and other models, with or without the pages
+    | module (docs/decisions/0023, 0026).
+    |
+    */
+
     'blocks' => [
-        // The block types of the site, stored in the JSON of pages and of other models
-        // (docs/decisions/0023, 0026): the entity class of each type, which extends
-        // Folklore\Entities\Block and declares the schema of its data (`blockSchema()`),
-        // and the deepest level of blocks. A model declares a list of blocks in its schema
-        // with `Json::blocks()`, and restricts its types with `->onlyTypes([...])` or
-        // `->exceptTypes([...])`. `pages.blocks` is read while `types` is empty, and is
+        // The block types of the site, stored in the JSON of pages and of other models: the
+        // entity class of each type, which extends Folklore\Entities\Block and declares the
+        // schema of its data (`blockSchema()`). A model declares a list of blocks in its
+        // schema with `Json::blocks()`, and restricts its types with `->onlyTypes([...])`
+        // or `->exceptTypes([...])`. `pages.blocks` is read while `types` is empty, and is
         // deprecated.
         'types' => [],
+
+        // The deepest level of blocks.
         'depth' => 3,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Modules
+    |--------------------------------------------------------------------------
+    |
+    | The modules of laravel-folklore that this site uses. A module that is off
+    | registers and boots nothing: no binding, macro, middleware, auth provider
+    | or command. A module that is on checks that the packages it needs are
+    | installed. See docs/architecture.md, "Configuration and modules".
+    |
+    */
 
     'modules' => [
         // Medias repository and entities, on laravel-mediatheque and laravel-image
