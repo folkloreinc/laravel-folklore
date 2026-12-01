@@ -10,7 +10,6 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ### Fixed
 
-- The base repository qualifies the column of the entity key with the model's table in `findById()`, `update()`, `destroy()`, `valueById()` and the `ids` and `except` of `queryEntities()`, so a repository whose `buildQueryFromParams()` joins a table with the same column, such as `id`, no longer fails with an ambiguous column ([#215](https://github.com/folkloreinc/laravel-folklore/issues/215)).
 
 ## [2.0.0-alpha.19] - 2026-12-01
 
