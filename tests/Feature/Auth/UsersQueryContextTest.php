@@ -6,12 +6,15 @@ use Folklore\Contracts\Entities\User as UserContract;
 use Folklore\Contracts\Repositories\Entities;
 use Folklore\Contracts\Repositories\QueryContextResolver;
 use Folklore\Models\User as UserModel;
+use Folklore\Tests\Feature\Auth\Fixtures\JoinedWorkspaceUsers;
 use Folklore\Tests\Feature\Auth\Fixtures\WorkspaceUsers;
 use Folklore\Tests\TestCase;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use LogicException;
 
 /**
  * The `repository` auth provider resolves users within the repository's query context, as
@@ -154,6 +157,56 @@ class UsersQueryContextTest extends TestCase
         $this->assertTrue($users->validateCredentials($retrieved, ['password' => 'secret']));
         $this->assertNull($users->retrieveByCredentials(['password' => 'secret']));
         $this->assertTrue(Auth::attempt(['email' => 'john@example.com', 'password' => 'secret']));
+    }
+
+    public function test_a_context_resolver_that_reads_the_authenticated_user_gets_none_while_it_is_retrieved()
+    {
+        $ours = $this->user('ours@example.com', 'a');
+        $this->app['session']->put(Auth::guard()->getName(), $ours->id);
+        $resolver = new class implements QueryContextResolver
+        {
+            public int $depth = 0;
+
+            /** @var list<string|null> */
+            public array $seen = [];
+
+            public function resolve(Entities $repository): array
+            {
+                if (++$this->depth > 2) {
+                    throw new LogicException('The resolver is called again while it resolves.');
+                }
+                try {
+                    $user = Auth::user();
+                    $this->seen[] = $user instanceof UserContract ? $user->email() : null;
+
+                    return ['workspace' => 'a'];
+                } finally {
+                    $this->depth--;
+                }
+            }
+        };
+        $this->app->instance(QueryContextResolver::class, $resolver);
+
+        $this->assertSame('ours@example.com', $this->email(Auth::user()));
+        $this->assertSame([null], $resolver->seen);
+        $this->assertSame('ours@example.com', $this->email(Auth::user()));
+    }
+
+    public function test_the_provider_qualifies_its_columns_when_the_query_has_a_join()
+    {
+        Schema::create('workspaces', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('email')->nullable();
+        });
+        DB::table('workspaces')->insert(['name' => 'a', 'email' => 'team@example.com']);
+        $user = $this->user('ours@example.com', 'a');
+        $users = $this->app->make(JoinedWorkspaceUsers::class);
+
+        $this->assertSame('ours@example.com', $this->email($users->retrieveById($user->id)));
+        $this->assertSame('ours@example.com', $this->email($users->retrieveByToken($user->id, 'token-ours@example.com')));
+        $this->assertSame('ours@example.com', $this->email($users->retrieveByCredentials(['email' => 'ours@example.com', 'password' => 'secret'])));
+        $this->assertSame('ours@example.com', $this->email($users->retrieveByCredentials(['email' => ['ours@example.com']])));
     }
 
     private function email(mixed $user): ?string
