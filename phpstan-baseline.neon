@@ -1579,12 +1579,6 @@ parameters:
 			path: src/Folklore/Entities/Media.php
 
 		-
-			message: '#^Cannot access property \$id on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/Folklore/Entities/Organisation.php
-
-		-
 			message: '#^Cannot access property \$invitations on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
@@ -1622,12 +1616,6 @@ parameters:
 
 		-
 			message: '#^Method Folklore\\Entities\\Organisation\:\:getModel\(\) should return Illuminate\\Database\\Eloquent\\Model but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Folklore/Entities/Organisation.php
-
-		-
-			message: '#^Method Folklore\\Entities\\Organisation\:\:id\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Folklore/Entities/Organisation.php
@@ -1705,12 +1693,6 @@ parameters:
 			path: src/Folklore/Entities/OrganisationInvitation.php
 
 		-
-			message: '#^Cannot access property \$id on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/Folklore/Entities/OrganisationInvitation.php
-
-		-
 			message: '#^Cannot access property \$organisation on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
@@ -1742,12 +1724,6 @@ parameters:
 
 		-
 			message: '#^Method Folklore\\Entities\\OrganisationInvitation\:\:getModel\(\) should return Illuminate\\Database\\Eloquent\\Model but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Folklore/Entities/OrganisationInvitation.php
-
-		-
-			message: '#^Method Folklore\\Entities\\OrganisationInvitation\:\:id\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Folklore/Entities/OrganisationInvitation.php
@@ -1795,12 +1771,6 @@ parameters:
 			path: src/Folklore/Entities/OrganisationInvitation.php
 
 		-
-			message: '#^Cannot access property \$id on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/Folklore/Entities/OrganisationMember.php
-
-		-
 			message: '#^Cannot access property \$organisation on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
@@ -1820,12 +1790,6 @@ parameters:
 
 		-
 			message: '#^Method Folklore\\Entities\\OrganisationMember\:\:getModel\(\) should return Illuminate\\Database\\Eloquent\\Model but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Folklore/Entities/OrganisationMember.php
-
-		-
-			message: '#^Method Folklore\\Entities\\OrganisationMember\:\:id\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Folklore/Entities/OrganisationMember.php
@@ -1880,12 +1844,6 @@ parameters:
 
 		-
 			message: '#^Cannot access property \$handle on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/Folklore/Entities/Page.php
-
-		-
-			message: '#^Cannot access property \$id on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
 			path: src/Folklore/Entities/Page.php
@@ -1952,12 +1910,6 @@ parameters:
 
 		-
 			message: '#^Method Folklore\\Entities\\Page\:\:handle\(\) should return string\|null but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Folklore/Entities/Page.php
-
-		-
-			message: '#^Method Folklore\\Entities\\Page\:\:id\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Folklore/Entities/Page.php
@@ -2138,12 +2090,6 @@ parameters:
 
 		-
 			message: '#^Cannot access property \$email_verified_at on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: src/Folklore/Entities/User.php
-
-		-
-			message: '#^Cannot access property \$id on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
 			path: src/Folklore/Entities/User.php
@@ -2354,12 +2300,6 @@ parameters:
 
 		-
 			message: '#^Method Folklore\\Entities\\User\:\:hasEnabledTwoFactorAuthentication\(\) should return bool but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Folklore/Entities/User.php
-
-		-
-			message: '#^Method Folklore\\Entities\\User\:\:id\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Folklore/Entities/User.php
@@ -2983,18 +2923,6 @@ parameters:
 			path: src/Folklore/Models/Page.php
 
 		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 3
-			path: src/Folklore/Models/Page.php
-
-		-
-			message: '#^Binary operation "\." between ''slug_'' and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 2
-			path: src/Folklore/Models/Page.php
-
-		-
 			message: '#^Method Folklore\\Models\\Page\:\:children\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -3061,27 +2989,9 @@ parameters:
 			path: src/Folklore/Models/Page.php
 
 		-
-			message: '#^Parameter \#1 \$array of function array_diff expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Folklore/Models/Page.php
-
-		-
 			message: '#^Parameter \#1 \$format of function sprintf expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 6
-			path: src/Folklore/Models/Page.php
-
-		-
-			message: '#^Parameter \#1 \$items of method Illuminate\\Support\\Collection\<int,mixed\>\:\:merge\(\) expects Illuminate\\Contracts\\Support\\Arrayable\<int, mixed\>\|iterable\<int, mixed\>, array\<mixed, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Folklore/Models/Page.php
-
-		-
-			message: '#^Parameter \#2 \$arrays of function array_diff expects an array of values castable to string, array\<int, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
 			path: src/Folklore/Models/Page.php
 
 		-
@@ -3099,7 +3009,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \.\.\.\$values of function sprintf expects bool\|float\|int\|string\|null, mixed given\.$#'
 			identifier: argument.type
-			count: 6
+			count: 1
 			path: src/Folklore/Models/Page.php
 
 		-
@@ -4773,12 +4683,6 @@ parameters:
 		-
 			message: '#^Method Folklore\\Repositories\\Pages\:\:update\(\) should return Folklore\\Contracts\\Entities\\Page\|null but returns Folklore\\Contracts\\Entities\\Entity\|null\.$#'
 			identifier: return.type
-			count: 1
-			path: src/Folklore/Repositories/Pages.php
-
-		-
-			message: '#^Property Folklore\\Repositories\\Pages\:\:\$jsonAttributeFillable has no type specified\.$#'
-			identifier: missingType.property
 			count: 1
 			path: src/Folklore/Repositories/Pages.php
 
@@ -9085,12 +8989,6 @@ parameters:
 			path: src/Folklore/Support/ShortUuid.php
 
 		-
-			message: '#^Cannot call method id\(\) on Folklore\\Contracts\\Entities\\Entity\|null\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Folklore/Support/helpers.php
-
-		-
 			message: '#^Function array_is_list\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -9125,12 +9023,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: src/Folklore/Support/helpers.php
-
-		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: src/migrations/2021_01_01_000000_create_pages_table.php
 
 		-
 			message: '#^Binary operation "\." between ''slug_'' and mixed results in an error\.$#'

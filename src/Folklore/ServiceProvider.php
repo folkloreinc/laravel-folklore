@@ -107,19 +107,21 @@ class ServiceProvider extends BaseServiceProvider
     public const MODULES = [
         'medias' => [
             'Folklore\\Mediatheque\\Concerns\\HasMedias' => 'folklore/laravel-mediatheque ^2.0',
-            'Folklore\\Image\\Facades\\Image' => 'folklore/laravel-image ^2.0',
+            // In laravel-image since 2.0.0-alpha.1
+            'Folklore\\Image\\PendingImage' => 'folklore/laravel-image ^2.0',
         ],
+        // Its locales are those of the LocaleResolver when laravel-locale isn't installed
         'pages' => [
             'Folklore\\Mediatheque\\Concerns\\HasMedias' => 'folklore/laravel-mediatheque ^2.0',
             'Cviebrock\\EloquentSluggable\\Sluggable' => 'cviebrock/eloquent-sluggable',
-            'Folklore\\Locale\\LocaleManager' => 'folklore/laravel-locale',
         ],
         'auth' => [
             'Laravel\\Fortify\\Fortify' => 'laravel/fortify',
         ],
         'panneau' => [
-            // In laravel-panneau since 5.0.0-alpha.4
-            'Panneau\\Contracts\\Repositories\\ChecksSlugs' => 'folklore/laravel-panneau ^5.0.0-alpha.4',
+            // The newest interface of the adapter, in laravel-panneau since 5.0.0-alpha.27. composer.json
+            // conflicts with the releases below 5.0.0-alpha.31, which moved some blocks on save.
+            'Panneau\\Contracts\\Repositories\\PreloadsFields' => 'folklore/laravel-panneau ^5.0.0-alpha.31',
         ],
         'organisations' => [],
         'sites' => [],
