@@ -38,12 +38,12 @@ use Folklore\JsonData\Schema\ReferenceType;
 use Folklore\Mediatheque\Models\File as MediathequeFile;
 use Folklore\Mediatheque\Models\Media as MediathequeMedia;
 use Folklore\Mediatheque\Support\Models as MediathequeModels;
-use Folklore\Models\Block;
 use Folklore\Models\Media;
 use Folklore\Models\MediaFile;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Pages\BlocksType;
+use Folklore\Pages\PagesModelsDiscovery;
 use Folklore\Panneau\PanneauServiceProvider;
 use Folklore\Repositories\Blocks;
 use Folklore\Repositories\Medias;
@@ -235,7 +235,8 @@ class ServiceProvider extends BaseServiceProvider
         Json::macro('blocks', fn (?int $depth = null): BlocksType => Container::getInstance()->make(BlockRegistry::class)->listSchema($depth));
 
         if ($this->moduleEnabled('pages')) {
-            JsonReferencesRewriteCommand::discoverUsing(fn () => [Page::class, Block::class]);
+            // The module's models, unless the site's models extend them (#133)
+            JsonReferencesRewriteCommand::discoverUsing(fn () => (new PagesModelsDiscovery($this->app->basePath('app/Models')))());
         }
     }
 
