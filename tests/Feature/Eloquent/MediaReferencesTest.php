@@ -215,13 +215,52 @@ class MediaReferencesTest extends JsonDataTestCase
         $game->save();
     }
 
-    public function test_every_form_is_accepted_by_default_without_enforce_map()
+    public function test_every_form_but_urls_is_accepted_by_default_without_enforce_map()
     {
-        $this->assertSame(MediaReferences::FORMS, (new MediaReferences)->acceptedForms());
+        $this->assertSame(['model', 'reference', 'uid', 'legacy_id', 'file'], (new MediaReferences)->acceptedForms());
 
         JsonData::enforceMap();
 
         $this->assertSame(MediaReferences::STRICT, (new MediaReferences)->acceptedForms());
+    }
+
+    public function test_urls_are_accepted_by_default_once_hosts_are_allowed()
+    {
+        $this->app['config']->set('site.medias.download.allowed_hosts', ['cdn.example.com']);
+
+        $this->assertSame(MediaReferences::FORMS, (new MediaReferences)->acceptedForms());
+    }
+
+    public function test_a_url_is_not_downloaded_without_allowed_hosts()
+    {
+        $this->app->instance(Medias::class, $this->mediasDownloading(new Response(200, [], (string) file_get_contents(public_path('folklore.png')))));
+
+        $game = new Game;
+        $game->data = ['image' => ['fr' => 'https://cdn.example.com/folklore.png']];
+        $game->save();
+
+        $this->assertNull($this->rawData($game)['image']['fr']);
+        $this->assertSame(0, Media::query()->count());
+    }
+
+    public function test_urls_are_refused_without_allowed_hosts_even_when_accepted()
+    {
+        $this->app['config']->set('site.medias.references.accept', MediaReferences::FORMS);
+        $this->app->instance(Medias::class, $this->mediasDownloading(new Response(200, [], (string) file_get_contents(public_path('folklore.png')))));
+
+        $this->assertNotContains('url', (new MediaReferences)->acceptedForms());
+
+        JsonData::enforceMap();
+        $game = new Game;
+        $game->data = ['image' => ['fr' => 'https://cdn.example.com/folklore.png']];
+
+        try {
+            $game->save();
+            $this->fail('The url was accepted.');
+        } catch (InvalidJsonReference $e) {
+            $this->assertStringContainsString('site.medias.download.allowed_hosts', $e->getMessage());
+        }
+        $this->assertSame(0, Media::query()->count());
     }
 
     public function test_strict_forms_refuse_a_url_a_file_and_an_internal_id_under_enforce_map()

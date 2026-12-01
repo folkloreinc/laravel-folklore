@@ -168,8 +168,22 @@ class Medias extends Entities implements MediasRepositoryContract
         return $this->downloadFile($url);
     }
 
+    /**
+     * Whether medias can be downloaded from a URL at all: `site.medias.download.allowed_hosts`
+     * lists at least one host. Downloads are refused until it does.
+     */
+    public function allowsDownloads(): bool
+    {
+        return count($this->getDownloadAllowedHosts() ?? []) > 0;
+    }
+
     protected function downloadFile(string $url): ?string
     {
+        if (! $this->allowsDownloads()) {
+            Log::warning('Media download refused: site.medias.download.allowed_hosts lists no host.');
+
+            return null;
+        }
         if (! $this->isAllowedDownloadUrl($url)) {
             Log::warning('Media download refused: the host of '.$url.' is not allowed.');
 
@@ -272,9 +286,9 @@ class Medias extends Entities implements MediasRepositoryContract
      */
     protected function isAllowedDownloadUrl(string $url): bool
     {
-        $allowedHosts = $this->getDownloadAllowedHosts();
-        if (is_null($allowedHosts)) {
-            return true;
+        $allowedHosts = $this->getDownloadAllowedHosts() ?? [];
+        if (count($allowedHosts) === 0) {
+            return false;
         }
 
         $host = $this->getDownloadHost($url);
@@ -323,18 +337,26 @@ class Medias extends Entities implements MediasRepositoryContract
     }
 
     /**
-     * Hosts that medias can be downloaded from (`*` matches any characters),
-     * from `site.medias.download.allowed_hosts`, or null to allow every host.
-     * Redirects must stay on these hosts too.
+     * Hosts that medias can be downloaded from (`*` matches any characters, so `'*'` alone
+     * allows every plain host name), from `site.medias.download.allowed_hosts`, as a list or
+     * a comma-separated string. Empty when it is null or lists no host: then nothing is
+     * downloaded. Redirects must stay on these hosts too.
+     *
+     * @return array<string>|null Null is read as an empty list.
      */
     protected function getDownloadAllowedHosts(): ?array
     {
         $hosts = config('site.medias.download.allowed_hosts');
         if (is_null($hosts)) {
-            return null;
+            return [];
         }
 
-        return is_string($hosts) ? explode(',', $hosts) : (array) $hosts;
+        $hosts = is_string($hosts) ? explode(',', $hosts) : (array) $hosts;
+
+        return array_values(array_filter(
+            array_map(fn ($host) => is_string($host) ? trim($host) : '', $hosts),
+            fn (string $host) => $host !== '',
+        ));
     }
 
     /**
