@@ -6,6 +6,7 @@ use Folklore\Entities\ImageSize;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Occurrence;
 use Folklore\Upgrade\Site;
+use Folklore\Upgrade\SourceFile;
 use Folklore\Upgrade\Upgrade;
 use ReflectionClass;
 use ReflectionMethod;
@@ -17,14 +18,15 @@ use ReflectionMethod;
 class MediasCheck implements Check
 {
     /**
-     * The methods of 1.1's `MediaResource`. In a subclass, a call on `$this` to another
-     * method than these, Laravel's `JsonResource`'s and the subclass's own reached the
-     * entity, through `__call()`.
+     * The methods of 1.1's `MediaResource`, and 2.0's `entity()`, which the fix calls. In a
+     * subclass, a call on `$this` to another method than these, Laravel's `JsonResource`'s
+     * and the subclass's own reached the entity, through `__call()`.
      *
      * @var list<string>
      */
     public const RESOURCE_METHODS = [
         'toArray',
+        'entity',
         'withoutMetadata',
         'withMetadata',
         'withoutFiles',
@@ -32,6 +34,17 @@ class MediasCheck implements Check
         'withFilesAsMap',
         'withoutImageSizes',
         'withImageSizes',
+    ];
+
+    /**
+     * The classes of Folklore's images: `setFilters()` is only reported in the files that
+     * name one, and in the views, which name no class.
+     *
+     * @var list<string>
+     */
+    public const IMAGE_CLASSES = [
+        'Folklore\\Entities\\Image',
+        'Folklore\\Contracts\\Entities\\Image',
     ];
 
     public function title(): string
@@ -76,6 +89,9 @@ class MediasCheck implements Check
 
         $imageSizes = [];
         foreach ($site->matches('/new\s+\\\\?(?:[\w\\\\]*\\\\)?ImageSize\s*\(\s*[^,()]+,\s*+(?![\'"])([^,)]+)/') as $occurrence) {
+            if ($this->readsAName($occurrence->groups[1] ?? '')) {
+                continue;
+            }
             if ($site->fileReferences($occurrence->file, 'Folklore\\Entities\\ImageSize') || $occurrence->file->declaredClass() === 'Folklore\\Entities\\ImageSize') {
                 $imageSizes[] = $occurrence->location();
             }
@@ -88,7 +104,12 @@ class MediasCheck implements Check
             );
         }
 
-        $setFilters = $this->locations($site->matches('/->setFilters\s*\(/'));
+        $setFilters = [];
+        foreach ($site->matches('/->setFilters\s*\(/') as $occurrence) {
+            if ($this->mayHoldImages($site, $occurrence->file)) {
+                $setFilters[] = $occurrence->location();
+            }
+        }
         if (count($setFilters) > 0) {
             yield Finding::deprecated(
                 '`Image::setFilters()` only understands a preset name, or `width`, `height`, `fit`, `format` and `quality`; the other 1.x filters are ignored.',
@@ -180,6 +201,7 @@ class MediasCheck implements Check
 
         $untyped = [];
         $throughResource = [];
+        $withoutRequest = [];
         foreach ($site->files() as $file) {
             if (! $site->fileReferences($file, $resource)) {
                 continue;
@@ -191,6 +213,7 @@ class MediasCheck implements Check
             }
             preg_match_all('/function\s+(\w+)\s*\(/', $code, $declared);
             $known = array_map('strtolower', [...self::RESOURCE_METHODS, ...$this->jsonResourceMethods(), ...$declared[1]]);
+            $request = preg_match('/function\s+toArray\s*\(\s*(?:[?\w\\\\|]+\s+)?(\$\w+)/', $code, $match) === 1 ? $match[1] : null;
             foreach ($file->lines as $number => $line) {
                 if (preg_match('/function\s+toArray\s*\(\s*\$\w+\s*\)(?!\s*:)/', $line) === 1) {
                     $untyped[] = "{$file->path}:{$number}";
@@ -199,6 +222,9 @@ class MediasCheck implements Check
                 $entityCalls = array_filter($calls[1], fn (string $method) => ! in_array(strtolower($method), $known, true));
                 if (count($entityCalls) > 0 || preg_match('/\$this->resource->\w+\s*\(/', $line) === 1) {
                     $throughResource[] = "{$file->path}:{$number}";
+                }
+                if (! is_null($request) && preg_match('/\bparent::toArray\s*\(\s*([^)]*?)\s*\)/', $line, $argument) === 1 && $argument[1] !== $request) {
+                    $withoutRequest[] = "{$file->path}:{$number}";
                 }
             }
         }
@@ -209,6 +235,13 @@ class MediasCheck implements Check
                 $untyped,
             );
         }
+        if (count($withoutRequest) > 0) {
+            yield Finding::breaking(
+                'A subclass of `MediaResource` calls `parent::toArray()` with something else than the request (`parent::toArray($this)`): the parent is the mediatheque\'s `toArray(Request $request): array` in 2.0, so it is a `TypeError` when the resource is serialized.',
+                'Pass the request: `parent::toArray($request)`.',
+                $withoutRequest,
+            );
+        }
         if (count($throughResource) > 0) {
             yield Finding::breaking(
                 'A subclass of `MediaResource` calls the entity through the resource (`$this->files()`, `$this->resource->sizes()`): in 2.0, `$this->resource` is the mediatheque\'s model, and `files()` and `thumbnailUrl()` are the parent\'s, with other parameters.',
@@ -216,6 +249,33 @@ class MediasCheck implements Check
                 $throughResource,
             );
         }
+    }
+
+    /**
+     * Whether the second argument of `new ImageSize()` reads the name of a size, which is
+     * what 2.0 takes: `$size['id']`, `$size->name`, `$size->id()`.
+     */
+    protected function readsAName(string $argument): bool
+    {
+        return preg_match('/(?:\[\s*[\'"](?:id|name)[\'"]\s*\]|->(?:id|name)(?:\s*\()?)\s*$/', $argument) === 1;
+    }
+
+    /**
+     * Whether a file may call the methods of Folklore's images: it names one of their
+     * classes, or it is a view.
+     */
+    protected function mayHoldImages(Site $site, SourceFile $file): bool
+    {
+        if (str_ends_with($file->path, '.blade.php')) {
+            return true;
+        }
+        foreach (self::IMAGE_CLASSES as $class) {
+            if ($site->fileReferences($file, $class)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
