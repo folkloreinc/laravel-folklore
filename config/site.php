@@ -52,8 +52,8 @@ return [
             // path, from `MediaReferences::FORMS`: `model`, `reference`, `uid`,
             // `legacy_id`, `file` (ingested) and `url` (downloaded, then ingested). Null:
             // `MediaReferences::STRICT` (`model`, `reference`, `uid`) under
-            // `JsonData::enforceMap()`, and every form otherwise, as in 1.x. When URLs
-            // are accepted, set `download.allowed_hosts`.
+            // `JsonData::enforceMap()`, and every form otherwise. `url` is only taken
+            // once `download.allowed_hosts` lists hosts.
             'accept' => null,
 
             // Whether the key other than `reference_key` is mapped too, so that its
@@ -75,12 +75,13 @@ return [
         // until they move to presets and `Route::image()`.
         'image_urls' => 'presets',
 
-        // The downloads of medias from URLs, by the medias repository (`download()`), and so
-        // by media references that accept URLs.
+        // The downloads of medias from URLs, by the medias repository (`createFromPath()`),
+        // and so by media references that accept URLs.
         'download' => [
             // The hosts that medias can be downloaded from, as a list or a comma-separated
             // string (`*` matches any characters, as in `*.example.com`). Redirects must
-            // stay on these hosts too. Null: every host.
+            // stay on these hosts too. Null or empty: no host, nothing is downloaded and
+            // media references don't take URLs. `'*'` allows every host name.
             'allowed_hosts' => null,
 
             // The maximum size of a downloaded file, in bytes, or null for no limit. When it

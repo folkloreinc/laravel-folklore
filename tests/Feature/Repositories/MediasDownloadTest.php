@@ -27,6 +27,7 @@ class MediasDownloadTest extends TestCase
 
         $this->directory = sys_get_temp_dir().'/folklore-medias-download-'.uniqid();
         File::makeDirectory($this->directory);
+        config(['site.medias.download.allowed_hosts' => ['example.com']]);
     }
 
     protected function tearDown(): void
@@ -82,12 +83,41 @@ class MediasDownloadTest extends TestCase
         $this->assertSame([basename($path)], $this->filesInDirectory());
     }
 
-    public function test_downloads_are_limited_to_one_gigabyte_from_any_host_by_default()
+    public function test_downloads_are_limited_to_one_gigabyte_from_no_host_by_default()
     {
+        config(['site.medias.download.allowed_hosts' => null]);
         $medias = $this->makeRepository([]);
 
-        $this->assertNull($medias->allowedHosts());
+        $this->assertSame([], $medias->allowedHosts());
         $this->assertSame(1024 * 1024 * 1024, $medias->maxSize());
+    }
+
+    public function test_nothing_is_downloaded_until_hosts_are_allowed()
+    {
+        foreach ([null, [], '', ' , '] as $allowedHosts) {
+            config(['site.medias.download.allowed_hosts' => $allowedHosts]);
+            $medias = $this->makeRepository([new Response(200, [], 'image-content')]);
+
+            $this->assertNull($medias->download('https://example.com/images/photo.jpg'));
+        }
+
+        $this->assertSame([], $this->history);
+        $this->assertSame([], $this->filesInDirectory());
+    }
+
+    public function test_a_wildcard_allows_every_plain_host_name()
+    {
+        config(['site.medias.download.allowed_hosts' => '*']);
+        $medias = $this->makeRepository([
+            new Response(200, [], 'image-content'),
+            new Response(200, [], 'image-content'),
+        ]);
+
+        $this->assertNotNull($medias->download('https://example.com/images/photo.jpg'));
+        $this->assertNotNull($medias->download('https://cdn.example.org/images/photo.jpg'));
+        $this->assertNull($medias->download('https://user@example.com/images/photo.jpg'));
+        $this->assertNull($medias->download('https://example.com./images/photo.jpg'));
+        $this->assertCount(2, $this->history);
     }
 
     public function test_the_site_config_sets_the_limits()
@@ -241,6 +271,9 @@ class MediasDownloadTest extends TestCase
                 return $this->downloadFile($url);
             }
 
+            /**
+             * @return array<string>|null
+             */
             public function allowedHosts(): ?array
             {
                 return $this->getDownloadAllowedHosts();

@@ -8,6 +8,14 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Medias are downloaded from a URL only from the hosts of `site.medias.download.allowed_hosts`, which lists none by default: see **Changed**.
+
+### Changed
+
+- The medias repository downloads a media from a URL only from the hosts listed in `site.medias.download.allowed_hosts`. `null`, the default, and an empty list now allow no host, where they allowed every host: a URL written to a media path is written `null` (an `InvalidJsonReference` under `JsonData::enforceMap()`) and `createFromPath()` with a URL returns `null`, without a request. `MediaReferences::acceptedForms()` leaves out `url` until the list has a host, whatever `site.medias.references.accept` says, and the repository's new `allowsDownloads()` tells whether it has one. **A site that relied on downloads from any host sets the list** to the hosts it takes medias from, or to `'*'` to allow every host name explicitly ([upgrade guide](docs/upgrade.md#medias), [json-data.md](docs/json-data.md#accepted-forms)). Blank entries of the list are ignored.
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.

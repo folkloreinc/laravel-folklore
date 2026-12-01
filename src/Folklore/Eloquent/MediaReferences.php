@@ -78,7 +78,8 @@ class MediaReferences extends ModelReferences
      * A media, a media entity, a reference of either key (`media://med_…`, `medias://12`),
      * a uid, a 1.x id, a Panneau 5 value (`['id' => 'med_…']`), an uploaded file, a file,
      * or a URL, which is downloaded with the medias repository's limits, then ingested.
-     * Only the forms of `site.medias.references.accept` are taken (acceptedForms()).
+     * Only the forms of `site.medias.references.accept` are taken, and URLs only from the
+     * hosts of `site.medias.download.allowed_hosts` (acceptedForms()).
      */
     public function prepare(mixed $value, ReferenceContext $context): ?Model
     {
@@ -131,11 +132,27 @@ class MediaReferences extends ModelReferences
 
     /**
      * The forms that `prepare()` takes: `site.medias.references.accept`, or by default
-     * the strict ones under `JsonData::enforceMap()`, and every form otherwise, as in 1.x.
+     * the strict ones under `JsonData::enforceMap()`, and every form otherwise. `url` is only
+     * taken once `site.medias.download.allowed_hosts` lists hosts, whatever the setting.
      *
      * @return list<string>
      */
     public function acceptedForms(): array
+    {
+        $forms = $this->configuredForms();
+        if (in_array('url', $forms, true) && ! $this->allowsDownloads()) {
+            $forms = array_values(array_filter($forms, fn (string $form) => $form !== 'url'));
+        }
+
+        return $forms;
+    }
+
+    /**
+     * The forms of `site.medias.references.accept`, or its default.
+     *
+     * @return list<string>
+     */
+    protected function configuredForms(): array
     {
         $accept = Container::getInstance()->make('config')->get('site.medias.references.accept');
         if (is_null($accept)) {
@@ -154,6 +171,15 @@ class MediaReferences extends ModelReferences
         }
 
         return $forms;
+    }
+
+    /**
+     * Whether the medias repository downloads from any host: `site.medias.download.allowed_hosts`
+     * lists at least one.
+     */
+    protected function allowsDownloads(): bool
+    {
+        return Container::getInstance()->make(Medias::class)->allowsDownloads();
     }
 
     /**
@@ -194,6 +220,10 @@ class MediaReferences extends ModelReferences
     {
         if (JsonData::enforcesMap()) {
             $path = $context->attribute.(is_null($context->path) ? '' : '.'.$context->path);
+
+            if ($form === 'url' && ! $this->allowsDownloads()) {
+                throw new InvalidJsonReference("The value at [{$path}] on [{$context->ownerClass}] is a media [url]: URLs are only taken when site.medias.download.allowed_hosts lists hosts and site.medias.references.accept accepts them.");
+            }
 
             throw new InvalidJsonReference("The value at [{$path}] on [{$context->ownerClass}] is a media [{$form}], which site.medias.references.accept doesn't accept.");
         }
@@ -270,7 +300,7 @@ class MediaReferences extends ModelReferences
 
     /**
      * Downloads a URL with the medias repository's limits (`site.medias.download`), then
-     * ingests it. The mediatheque ingests URLs itself once it has its SSRF guard.
+     * ingests it, from the hosts of `site.medias.download.allowed_hosts` only.
      */
     protected function ingestUrl(string $url, ReferenceContext $context): ?Model
     {

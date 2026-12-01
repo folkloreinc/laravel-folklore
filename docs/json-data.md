@@ -81,7 +81,7 @@ Both use `Folklore\Eloquent\MediaReferences`, so either one resolves in a relati
 
 `MediaReferences`:
 
-- `prepare()` accepts a media model, a media entity, a reference of either key, a uid, a 1.x id, a Panneau 5 media value (`['id' => 'med_…']`), an uploaded file, a file or a URL, as far as `site.medias.references.accept` allows ([below](#accepted-forms)). Files are ingested with `Mediatheque::ingest()`, which replaces the `SyncsJsonDataRelations` traits several sites copied. A URL is downloaded with the medias repository's limits (`site.medias.download`), then ingested, until the mediatheque ingests URLs behind its SSRF guard. Files and URLs are ingested when the owner is saved ([decisions/0013](decisions/0013-defer-prepare-until-saving.md)).
+- `prepare()` accepts a media model, a media entity, a reference of either key, a uid, a 1.x id, a Panneau 5 media value (`['id' => 'med_…']`), an uploaded file, a file or a URL, as far as `site.medias.references.accept` allows ([below](#accepted-forms)). Files are ingested with `Mediatheque::ingest()`, which replaces the `SyncsJsonDataRelations` traits several sites copied. A URL is downloaded with the medias repository's limits (`site.medias.download`), then ingested, only from the hosts of `site.medias.download.allowed_hosts`, until the mediatheque ingests URLs itself (`Source::url()`). Files and URLs are ingested when the owner is saved ([decisions/0013](decisions/0013-defer-prepare-until-saving.md)).
 - `resolveMany()` runs one query on the key's column through the media model, with its files, as `Mediatheque::resolveMany()` does. It doesn't call the facade, so that references resolve under `Mediatheque::fake()` too ([below](#testing-with-the-mediatheques-fake)).
 - Applications plug their tenancy into it:
 
@@ -103,7 +103,7 @@ A value that reaches a media path, from a form for example, is downloaded by the
 | `uid` | A uid (`med_…`) |
 | `legacy_id` | A 1.x id: `12`, `'12'`, `medias://12`, or a Panneau 5 value whose `id` is one |
 | `file` | An uploaded file or a file, ingested |
-| `url` | An http(s) URL, downloaded then ingested |
+| `url` | An http(s) URL, downloaded then ingested, only from the hosts of `site.medias.download.allowed_hosts` |
 
 ```php
 // config/site.php
@@ -116,11 +116,11 @@ A value that reaches a media path, from a form for example, is downloaded by the
 ],
 ```
 
-- By default (`null`), the forms are `MediaReferences::STRICT` under `JsonData::enforceMap()`, and every form (`MediaReferences::FORMS`) otherwise, as in 1.x, so upgraded sites keep their behaviour.
+- By default (`null`), the forms are `MediaReferences::STRICT` under `JsonData::enforceMap()`, and every form (`MediaReferences::FORMS`) otherwise, as in 1.x, so upgraded sites keep their behaviour, except for URLs (below).
+- `url` is only accepted once `site.medias.download.allowed_hosts` lists hosts, whatever `accept` says: the list is empty by default (`null`), so a URL is written `null`, or throws `InvalidJsonReference` under `enforceMap()`, and nothing is downloaded. Set it to the hosts the site takes medias from (`['cdn.example.com', '*.example.org']`, `*` matching any characters), or to `'*'` to allow every host name explicitly. Hosts that aren't plain names (with user info, percent escapes, a trailing dot…) are refused either way. The list doesn't check the addresses a host resolves to: prefer named hosts to `'*'`.
 - A value of a form that isn't accepted throws `InvalidJsonReference` under `enforceMap()`, and is written `null` otherwise, as any value the handler doesn't take. Nothing is downloaded nor ingested.
 - An unknown form throws an `InvalidArgumentException`.
 - A reference of a mapped key is kept as it is when it is written, without `prepare()` ([Writing](https://github.com/folkloreinc/laravel-json-data/blob/v1.x/docs/json-data.md#when-a-value-is-assigned)). With both keys mapped, `medias://12` is still written under the strict forms: a project that refuses internal ids sets `other_key` to `false` too.
-- When URLs are accepted, set `site.medias.download.allowed_hosts`: it is `null` by default, which allows every host.
 
 ### Testing with the mediatheque's fake
 

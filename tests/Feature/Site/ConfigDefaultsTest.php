@@ -37,9 +37,9 @@ class ConfigDefaultsTest extends TestCase
         $this->assertTrue(config('site.medias.references.other_key'));
     }
 
-    public function test_every_form_is_accepted_by_default_and_the_strict_ones_under_enforce_map(): void
+    public function test_every_form_but_urls_is_accepted_by_default_and_the_strict_ones_under_enforce_map(): void
     {
-        $this->assertSame(MediaReferences::FORMS, (new MediaReferences)->acceptedForms());
+        $this->assertSame(['model', 'reference', 'uid', 'legacy_id', 'file'], (new MediaReferences)->acceptedForms());
 
         JsonData::enforceMap();
 
@@ -51,7 +51,7 @@ class ConfigDefaultsTest extends TestCase
         $this->assertSame(['media', 'medias'], JsonData::keysFor(Media::class));
     }
 
-    public function test_downloads_are_allowed_from_any_host_by_default(): void
+    public function test_downloads_are_allowed_from_no_host_by_default(): void
     {
         $this->assertTrue(array_key_exists('allowed_hosts', config('site.medias.download')));
         $this->assertNull(config('site.medias.download.allowed_hosts'));
