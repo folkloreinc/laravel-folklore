@@ -15,6 +15,11 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('core')]
 class QueriesRelationsEntityKeyTest extends NotesTestCase
 {
+    protected function modules(): array
+    {
+        return [];
+    }
+
     private function note(string $title): NoteEntity
     {
         Notes::$byUid = true;
