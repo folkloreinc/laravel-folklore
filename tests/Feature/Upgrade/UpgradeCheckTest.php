@@ -684,7 +684,8 @@ class UpgradeCheckTest extends TestCase
         $this->artisan('json-data:rewrite-references', ['--from' => 'media', '--to' => 'medias', '--model' => [DocumentArticle::class]])
             ->assertSuccessful();
 
-        $this->assertSame([
+        // MySQL reorders the keys of a JSON column
+        $this->assertEquals([
             'thumbnail' => 'medias://'.$media->getKey(),
             'document' => ['medias' => [['src' => 'media://'.$media->uid]]],
         ], json_decode((string) DB::table('upgrade_document_articles')->value('data'), true));
