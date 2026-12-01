@@ -6,11 +6,14 @@ use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\Organisation as OrganisationContract;
 use Folklore\Contracts\Entities\OrganisationMember as OrganisationMemberContract;
 use Folklore\Contracts\Entities\User as UserContract;
+use Folklore\Entities\Concerns\IdentifiedByEntityKey;
 use Folklore\Models\OrganisationMember as OrganisationMemberModel;
 use Illuminate\Database\Eloquent\Model;
 
 class OrganisationMember implements HasModel, OrganisationMemberContract
 {
+    use IdentifiedByEntityKey;
+
     protected $model;
 
     protected $user;
@@ -25,7 +28,7 @@ class OrganisationMember implements HasModel, OrganisationMemberContract
 
     public function id(): string
     {
-        return $this->model->id;
+        return static::entityKeyOf($this->getModel());
     }
 
     public function role(): ?string
