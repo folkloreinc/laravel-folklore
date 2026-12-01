@@ -66,6 +66,7 @@ class RemovedModulesCheck implements Check
      * @var list<string>
      */
     public const PANNEAU_PLUGIN = [
+        'Folklore\\Panneau\\AdminLocales',
         'Folklore\\Panneau\\BlockTypes',
         'Folklore\\Panneau\\EntitiesRepository',
         'Folklore\\Panneau\\PanneauServiceProvider',
