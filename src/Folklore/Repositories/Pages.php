@@ -35,8 +35,6 @@ class Pages extends Entities implements ChecksSlugs, DuplicatesEntities, PagesRe
 {
     use ChecksSlugsConcern, DuplicatesEntitiesConcern, GivesBlockIds;
 
-    protected $jsonAttributeFillable = '*';
-
     /**
      * The `type` param keeps the pages of some types (`exclude_type` the others), as the
      * scope of a pages resource that offers only some types (docs/decisions/0022). Like every
@@ -46,9 +44,14 @@ class Pages extends Entities implements ChecksSlugs, DuplicatesEntities, PagesRe
      */
     protected $queryColumns = ['type'];
 
+    /**
+     * The model of `site.pages.model` (`Page::pageModel()`), the package's by default.
+     */
     protected function newModel(): PageModel
     {
-        return new PageModel;
+        $model = PageModel::pageModel();
+
+        return new $model;
     }
 
     public function findById(string $id): ?PageContract

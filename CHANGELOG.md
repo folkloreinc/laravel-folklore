@@ -8,6 +8,14 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The pages repository fills a page's data from the page model's schema, with `JsonData::fill()`, instead of the 1.x fill (`$jsonAttributeFillable = '*'`) ([#213](https://github.com/folkloreinc/laravel-folklore/issues/213)). It stores the keys that the schema declares, and refuses the others when the root is closed (`additional(false)`): a key of the input that is neither fillable nor in the schema is no longer stored in `data`. Add the keys that a site's pages store to its page model's schema, or declare `protected $jsonAttributeFillable = '*';` in its pages repository to keep the 1.x fill ([upgrade](docs/upgrade.md#pages-and-blocks)). A block saved through it has its `type` first, then its `id`, as `JsonData::fill()` stores the objects of a union.
+
+### Fixed
+
+- The pages repository reads and writes the model of `site.pages.model`, not always `Folklore\Models\Page`, so that a site's page model, its schema, its `$entitiesByType` and its closed root apply on every save and every list ([#213](https://github.com/folkloreinc/laravel-folklore/issues/213)).
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.

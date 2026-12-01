@@ -4777,12 +4777,6 @@ parameters:
 			path: src/Folklore/Repositories/Pages.php
 
 		-
-			message: '#^Property Folklore\\Repositories\\Pages\:\:\$jsonAttributeFillable has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: src/Folklore/Repositories/Pages.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
