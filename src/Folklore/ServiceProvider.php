@@ -11,8 +11,6 @@ use Folklore\Console\EntityContractMakeCommand;
 use Folklore\Console\EntityMakeCommand;
 use Folklore\Console\EntityModelMakeCommand;
 use Folklore\Console\InstallCommand;
-use Folklore\Console\PubSubHubbubSubscribe;
-use Folklore\Console\PubSubHubbubUnsubscribe;
 use Folklore\Console\RepositoryContractMakeCommand;
 use Folklore\Console\RepositoryMakeCommand;
 use Folklore\Console\UpgradeCommand;
@@ -21,7 +19,6 @@ use Folklore\Contracts\Entities\Entity;
 use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\ToEntity;
 use Folklore\Contracts\Services\CustomerIo;
-use Folklore\Contracts\Services\PubSubHubbub\Factory;
 use Folklore\Eloquent\LegacyJsonDataDeclarations;
 use Folklore\Eloquent\MediaReferences;
 use Folklore\Eloquent\MediaUsagesSync;
@@ -56,7 +53,6 @@ use Folklore\Services\CustomerIo\MailTransport;
 use Folklore\Services\Google\Drive;
 use Folklore\Services\Google\Maps;
 use Folklore\Services\Google\Places;
-use Folklore\Services\PubSubHubbub\PubSubHubbubManager;
 use Folklore\Site\Manager as SiteManager;
 use Folklore\Support\Concerns\RegistersBindings;
 use Folklore\Support\Csv;
@@ -132,7 +128,6 @@ class ServiceProvider extends BaseServiceProvider
         'pubnub' => [
             'PubNub\\PubNub' => 'pubnub/pubnub',
         ],
-        'pubsubhubbub' => [],
     ];
 
     /**
@@ -160,10 +155,6 @@ class ServiceProvider extends BaseServiceProvider
 
         if ($this->moduleEnabled('customerio') && $this->app['config']->get('services.customerio') !== null) {
             $this->registerCustomerIo();
-        }
-
-        if ($this->moduleEnabled('pubsubhubbub') && $this->app['config']->get('pubsubhubbub') !== null) {
-            $this->registerPubsubHubbub();
         }
 
         if ($this->moduleEnabled('google')) {
@@ -374,18 +365,6 @@ class ServiceProvider extends BaseServiceProvider
         $this->app->alias('services.customerio', CustomerIo::class);
     }
 
-    protected function registerPubsubHubbub()
-    {
-        $this->app->singleton('services.pubsubhubbub.manager', function ($app) {
-            return new PubSubHubbubManager($app);
-        });
-
-        $this->app->bind(
-            Factory::class,
-            'services.pubsubhubbub.manager'
-        );
-    }
-
     /**
      * Register Google
      *
@@ -479,17 +458,6 @@ class ServiceProvider extends BaseServiceProvider
                     UsersCreateCommand::class,
                 ]);
             }
-        }
-
-        if (
-            $this->moduleEnabled('pubsubhubbub') &&
-            $this->app['config']->get('pubsubhubbub') !== null &&
-            $this->app->runningInConsole()
-        ) {
-            $this->commands([
-                PubSubHubbubSubscribe::class,
-                PubSubHubbubUnsubscribe::class,
-            ]);
         }
 
         // Boot local environment
