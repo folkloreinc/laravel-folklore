@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Changed
+
+- `config/site.php` documents every key in its own comment block, with the `Modules` block before `modules`, and gains the keys that the package read without listing them: `medias.references.accept` (`null`), `medias.references.other_key` (`true`) and `medias.download.allowed_hosts` (`null`), with their defaults, and `medias.download.max_size`, in a comment, since a value would replace the medias repository's `$downloadMaxSize` (1 GB) ([#116](https://github.com/folkloreinc/laravel-folklore/issues/116)). Nothing changes for a site: the defaults are those of the code. A site that publishes its config can copy them.
+
 ### Fixed
 
 - A `Blocks` field of the `panneau` module inside a `Group` or a `Repeater` (`sections.*.blocks`) keeps the ids of its blocks when they are saved again, instead of giving them new ids on every save: the ids a block can keep are those of the item's blocks at the path of the field, and no longer those of the item's `blocks()` for any field named `blocks`. A block can move from one block of the repeater to another with its id. An id is kept once in a save, by every `Blocks` field of the form together, and never when the item doesn't have it there ([#198](https://github.com/folkloreinc/laravel-folklore/issues/198)).
