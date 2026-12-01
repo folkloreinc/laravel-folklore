@@ -2,6 +2,7 @@
 
 namespace Folklore\Panneau\Fields;
 
+use ArrayObject;
 use Closure;
 use Folklore\Contracts\Entities\Block as BlockContract;
 use Folklore\Contracts\Entities\HasBlocks;
@@ -39,7 +40,9 @@ use Panneau\Resources\ResourceRegistry;
  * Blocks are read from the item's `blocks()` (`HasBlocks`, or an entity with that method), from
  * Folklore's block entities or models, or from arrays. Saved blocks keep their id, so that a repository that stores them as
  * rows (`blocks_pivot`) updates them rather than creating new ones: an id is kept only if it
- * is one of the item's blocks, once.
+ * is one of the blocks that the item has where the field is, once in a save. The field can be
+ * in a group or a repeater (`sections.*.blocks`): the ids are those of the item's blocks at
+ * that path (#198).
  */
 class Blocks extends Repeater
 {
@@ -80,10 +83,11 @@ class Blocks extends Repeater
     protected ?Blocks $parentField = null;
 
     /**
-     * The ids of the item's blocks, and those kept so far, while the outermost field extracts
-     * the values of a save.
+     * The ids of the item's blocks where the field is, and those that the blocks of the save
+     * kept so far, in every `Blocks` field of the form, while the outermost field prepares the
+     * values of a save.
      *
-     * @var array{allowed: array<string, true>, kept: array<string, true>}|null
+     * @var array{allowed: array<string, true>, kept: ArrayObject<string, true>}|null
      */
     private ?array $ids = null;
 
@@ -225,12 +229,12 @@ class Blocks extends Repeater
     }
 
     /**
-     * The `blocks()` of an item, for a field named `blocks`: an entity, not a model, whose
-     * `blocks()` is a relation. Null for other items.
+     * The `blocks()` of an item, for a field named `blocks` at the top of the item: an entity,
+     * not a model, whose `blocks()` is a relation. Null for other items.
      */
-    private function blocksOfItem(object $item): mixed
+    private function blocksOfItem(object $item, ?string $name = null): mixed
     {
-        if ($this->name !== 'blocks' || $item instanceof Model) {
+        if (($name ?? $this->name) !== 'blocks' || $item instanceof Model) {
             return null;
         }
         if ($item instanceof HasBlocks) {
@@ -281,42 +285,69 @@ class Blocks extends Repeater
     }
 
     /**
-     * Keeps the declared values of each block, and its id when it is one of the item's blocks
-     * that no other block of the save has.
+     * Keeps the declared values of each block, and the id it was sent with when an item is
+     * updated: `prepareValue()`, which knows where the field is, then keeps the ids of the
+     * item's blocks only. Without an item, on a create or in the values of an action, no block
+     * has an id.
      */
     protected function extractValue(mixed $value, ValidationContext $context): mixed
     {
         $this->blockTypes();
-        $outermost = $this->parentField === null;
-        if ($outermost) {
-            $this->ids = ['allowed' => $context->item !== null ? $this->idsOfItem($context->item) : [], 'kept' => []];
-        }
-
-        try {
-            $extracted = parent::extractValue($value, $context);
-            if (! is_array($value) || ! is_array($extracted)) {
-                return $extracted;
-            }
-            foreach (array_values($value) as $index => $block) {
-                $id = is_array($block) ? self::idOf($block['id'] ?? null) : null;
-                if ($id !== null && is_array($extracted[$index] ?? null) && $this->keep($id)) {
-                    $extracted[$index] = ['id' => $id, ...$extracted[$index]];
-                }
-            }
-
+        $extracted = parent::extractValue($value, $context);
+        if ($context->item === null || ! is_array($value) || ! is_array($extracted)) {
             return $extracted;
-        } finally {
-            if ($outermost) {
-                $this->ids = null;
+        }
+        foreach (array_values($value) as $index => $block) {
+            $id = is_array($block) ? self::idOf($block['id'] ?? null) : null;
+            if ($id !== null && is_array($extracted[$index] ?? null)) {
+                $extracted[$index] = ['id' => $id, ...$extracted[$index]];
             }
         }
+
+        return $extracted;
     }
 
+    /**
+     * Keeps the id of a block when it is one of the blocks that the item has where the field is,
+     * and no other block of the save has it; the other blocks lose theirs.
+     *
+     * The outermost field finds the ids at its path, where a group or a repeater put it
+     * (`sections.0.blocks`): the blocks of every block of a repeater (`sections.*.blocks`), and
+     * the blocks of those blocks. The ids that are kept are shared by every `Blocks` field of
+     * the save.
+     */
     protected function prepareValue(mixed $value, string $path, SaveContext $context): mixed
     {
         $this->blockTypes();
+        $previous = $this->ids;
+        if ($this->parentField === null) {
+            $this->ids = [
+                'allowed' => $context->item !== null ? $this->idsOfItem($context->item, $path, $context) : [],
+                'kept' => $context->shared(self::class.':kept', fn (): ArrayObject => new ArrayObject),
+            ];
+        }
 
-        return parent::prepareValue($value, $path, $context);
+        try {
+            // The blocks of the blocks first: theirs are the ids they have
+            $value = parent::prepareValue($value, $path, $context);
+            if (! is_array($value)) {
+                return $value;
+            }
+            foreach ($value as $index => $block) {
+                if (! is_array($block) || ! array_key_exists('id', $block)) {
+                    continue;
+                }
+                $id = self::idOf($block['id']);
+                if ($id === null || ! $this->keep($id)) {
+                    unset($block['id']);
+                    $value[$index] = $block;
+                }
+            }
+
+            return $value;
+        } finally {
+            $this->ids = $previous;
+        }
     }
 
     public function prepareAbsent(string $path, SaveContext $context): void
@@ -335,26 +366,86 @@ class Blocks extends Repeater
         while ($outermost->parentField !== null) {
             $outermost = $outermost->parentField;
         }
-        if ($outermost->ids === null || ! isset($outermost->ids['allowed'][$id]) || isset($outermost->ids['kept'][$id])) {
+        $ids = $outermost->ids;
+        if ($ids === null || ! isset($ids['allowed'][$id]) || isset($ids['kept'][$id])) {
             return false;
         }
-        $outermost->ids['kept'][$id] = true;
+        $ids['kept'][$id] = true;
 
         return true;
     }
 
     /**
-     * The ids of the blocks of an item, at every level.
+     * The ids of the blocks that an item has at the path of the field, at every level: those of
+     * the blocks that `resolveUsing()` gives, or of the item's blocks at that path, in every
+     * block of the repeaters on the way. Found once per field and path in a save: the types of
+     * a repeater can each have their own field at the same path.
      *
      * @return array<string, true>
      */
-    private function idsOfItem(object $item): array
+    private function idsOfItem(object $item, string $path, SaveContext $context): array
     {
-        $value = $this->resolveUsing !== null
-            ? ($this->resolveUsing)($item, $this)
-            : ($this->blocksOfItem($item) ?? data_get($item, $this->name));
+        // The index of a block of a repeater: the blocks can move from one block to another
+        $path = implode('.', array_map(
+            fn (string $segment): string => ctype_digit($segment) ? '*' : $segment,
+            explode('.', $path),
+        ));
 
-        return $this->idsOf($value);
+        return $context->shared(self::class.':ids:'.spl_object_id($this).':'.$path, function () use ($item, $path): array {
+            if ($this->resolveUsing !== null) {
+                return $this->idsOf(($this->resolveUsing)($item, $this));
+            }
+            $ids = [];
+            foreach ($this->valuesAt($item, $path) as $value) {
+                $ids += $this->idsOf($value);
+            }
+
+            return $ids;
+        });
+    }
+
+    /**
+     * The values that an item has at a path, where `*` is every entry of a list: the item's
+     * `blocks()` for `blocks` at the top, as `resolve()` reads them, then the keys of its data.
+     *
+     * @return list<mixed>
+     */
+    private function valuesAt(object $item, string $path): array
+    {
+        $segments = explode('.', $path);
+        $root = array_shift($segments);
+        $values = [$this->blocksOfItem($item, $root) ?? data_get($item, $root)];
+        foreach ($segments as $segment) {
+            $next = [];
+            foreach ($values as $value) {
+                $value = self::plain($value);
+                if ($segment !== '*') {
+                    $next[] = data_get($value, $segment);
+                } elseif (is_iterable($value)) {
+                    foreach ($value as $entry) {
+                        $next[] = $entry;
+                    }
+                }
+            }
+            $values = $next;
+        }
+
+        return $values;
+    }
+
+    /**
+     * A value whose keys can be read: the entries of a collection, the data of a block.
+     */
+    private static function plain(mixed $value): mixed
+    {
+        if ($value instanceof Collection) {
+            return $value->all();
+        }
+        if ($value instanceof ToEntity) {
+            $value = $value->toEntity();
+        }
+
+        return $value instanceof BlockContract ? [...($value->data() ?? []), 'id' => $value->id(), 'type' => $value->type()] : $value;
     }
 
     /**
