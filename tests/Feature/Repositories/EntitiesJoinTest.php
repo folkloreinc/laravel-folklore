@@ -17,6 +17,11 @@ use PHPUnit\Framework\Attributes\Test;
 #[Group('core')]
 class EntitiesJoinTest extends NotesTestCase
 {
+    protected function modules(): array
+    {
+        return [];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
