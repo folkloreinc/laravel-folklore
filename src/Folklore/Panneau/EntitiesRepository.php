@@ -8,6 +8,7 @@ use Folklore\Contracts\Repositories\ChecksSlugs as RepositoryChecksSlugs;
 use Folklore\Contracts\Repositories\Entities;
 use Folklore\Contracts\Repositories\QueriesEntities;
 use Folklore\Contracts\Repositories\QueryContextResolver;
+use Folklore\Panneau\Fields\Blocks;
 use Folklore\Repositories\Concerns\ChecksSlugs as ChecksSlugsConcern;
 use Folklore\Repositories\Query\EntitiesQuery;
 use Folklore\Repositories\Query\Sort as EntitiesSort;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 use LogicException;
 use Panneau\Contracts\Repositories\ChecksSlugs;
+use Panneau\Contracts\Repositories\PreloadsFields;
 use Panneau\Contracts\ResourceRepository;
 use Panneau\Query\ResourceQuery;
 use Panneau\Query\Sort;
@@ -47,11 +49,13 @@ use Panneau\Query\Sort;
  *   that has one (`HasModel`). Otherwise it is null, which disables the `If-Match` check.
  * - Unique slugs are looked up by the repository's `slugExists()`
  *   (`Contracts\Repositories\ChecksSlugs`).
+ * - Before a list is serialized, its `Blocks` fields find the related items and the media of
+ *   the blocks of every item at once (`preloadFields()`).
  *
  * Extend it to change any of these, and register the subclass for the repository's contract
  * with `Panneau::repositoryAdapter()`.
  */
-class EntitiesRepository implements ChecksSlugs, ResourceRepository
+class EntitiesRepository implements ChecksSlugs, PreloadsFields, ResourceRepository
 {
     /**
      * The params that the base repository reads itself, which a filter can't set.
@@ -153,6 +157,19 @@ class EntitiesRepository implements ChecksSlugs, ResourceRepository
         ksort($attributes);
 
         return array_map(fn (mixed $value): mixed => is_scalar($value) ? (string) $value : $value, $attributes);
+    }
+
+    /**
+     * Finds at once what the `Blocks` fields of a list read from its items: the related items
+     * and the media of their blocks (#134).
+     */
+    public function preloadFields(array $items, array $fields): void
+    {
+        foreach ($fields as $field) {
+            if ($field instanceof Blocks) {
+                $field->preload($items);
+            }
+        }
     }
 
     public function slugExists(string $field, string $value, ?string $locale, ?string $exceptId, array $scope, array $values): bool

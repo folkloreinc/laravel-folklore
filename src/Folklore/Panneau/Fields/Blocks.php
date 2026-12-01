@@ -23,7 +23,6 @@ use Panneau\Forms\RuleSet;
 use Panneau\Forms\SaveContext;
 use Panneau\Forms\ValidationContext;
 use Panneau\Media\MediaTransform;
-use Panneau\Query\ResourceQuery;
 use Panneau\Resources\ItemSerializer;
 use Panneau\Resources\MediaResource;
 use Panneau\Resources\ResourceRegistry;
@@ -244,6 +243,61 @@ class Blocks extends Repeater
         return method_exists($item, 'blocks') ? $item->blocks() : null;
     }
 
+    /**
+     * Finds at once the related items and the media that the blocks of these items refer to, at
+     * every level of blocks: one query per related resource or library for all of them, which
+     * their serialization then reads, in this request. Without it, the blocks of each item find
+     * theirs when they are serialized, at once for every level of blocks of the item (#134).
+     *
+     * The adapter of Folklore's repositories calls it before a list is serialized
+     * (`EntitiesRepository::preloadFields()`). A repository of another kind that has a `Blocks`
+     * field can call it from its own `preloadFields()` (Panneau's `PreloadsFields`).
+     *
+     * @param  iterable<object>  $items
+     */
+    public function preload(iterable $items): void
+    {
+        $values = [];
+        foreach ($items as $item) {
+            $values[] = $this->valueOfItem($item);
+        }
+        $this->lookUp($values);
+    }
+
+    /**
+     * Queues the ids that the blocks of these values hold, at every level, then finds them.
+     *
+     * @param  list<mixed>  $values
+     */
+    private function lookUp(array $values): void
+    {
+        $lookups = BlockLookups::current();
+        $collecting = $lookups->collecting;
+        $lookups->collecting = true;
+        try {
+            foreach ($values as $value) {
+                $this->serialize($value);
+            }
+        } finally {
+            $lookups->collecting = $collecting;
+        }
+        if (! $collecting) {
+            $lookups->load();
+        }
+    }
+
+    /**
+     * The value of the field that `resolve()` serializes for an item.
+     */
+    private function valueOfItem(object $item): mixed
+    {
+        if ($this->resolveUsing !== null) {
+            return ($this->resolveUsing)($item, $this);
+        }
+
+        return $this->blocksOfItem($item) ?? data_get($item, $this->name);
+    }
+
     public function serialize(mixed $value): mixed
     {
         $blocks = $this->blocksOf($value);
@@ -252,11 +306,25 @@ class Blocks extends Repeater
         }
 
         $this->blockTypes();
-        $serialized = parent::serialize($this->withMediaIds($blocks));
-        if (! is_array($serialized)) {
-            return $serialized;
+        $lookups = BlockLookups::current();
+        if (! $lookups->collecting && $lookups->depth === 0) {
+            // The related items and media of every level of blocks, found at once, unless
+            // `preload()` found them
+            $this->lookUp([$blocks]);
         }
-        $serialized = $this->withMediaReferences($this->withReferences($serialized));
+        $lookups->depth++;
+        try {
+            $serialized = parent::serialize($this->withMediaIds($blocks));
+            if (! is_array($serialized)) {
+                return $serialized;
+            }
+            $serialized = $this->withMediaReferences($this->withReferences($serialized, $lookups), $lookups);
+            if ($lookups->collecting) {
+                return $serialized;
+            }
+        } finally {
+            $lookups->depth--;
+        }
         foreach ($blocks as $index => $block) {
             if (! is_array($serialized[$index] ?? null)) {
                 continue;
@@ -518,12 +586,13 @@ class Blocks extends Repeater
      * Turns the values of the relation fields of the blocks into references
      * (`{ "id", "label" }`), as Panneau does for the relations of an item: the related items,
      * and the ids that blocks stored as is, found within the related resource's scope, with
-     * one query per related resource for the whole list (folkloreinc/laravel-panneau#117).
+     * one query per related resource for every block that the lookups collected (#134). While
+     * they collect, the ids are queued and the blocks are left as they are.
      *
      * @param  array<array-key, mixed>  $blocks
      * @return array<array-key, mixed>
      */
-    private function withReferences(array $blocks): array
+    private function withReferences(array $blocks, BlockLookups $lookups): array
     {
         $resources = app(ResourceRegistry::class);
         $serializer = app(ItemSerializer::class);
@@ -551,22 +620,16 @@ class Blocks extends Repeater
             }
         }
 
-        $found = [];
         foreach ($ids as $resource => $resourceIds) {
-            $related = $resources->find($resource);
-            if ($related === null) {
-                continue;
-            }
-            $repository = $resources->repository($related);
-            $items = $repository->query(new ResourceQuery(
-                perPage: count($resourceIds),
-                scope: $related->repositoryScope(request()),
-                ids: array_map(strval(...), array_keys($resourceIds)),
-            ));
-            foreach ($items->items() as $item) {
-                $found[$resource][$repository->id($item)] = $item;
+            foreach (array_keys($resourceIds) as $id) {
+                $lookups->queue($resource, (string) $id);
             }
         }
+        if ($lookups->collecting) {
+            return $blocks;
+        }
+        // Found already, unless the blocks weren't collected
+        $lookups->load();
 
         foreach ($relations as $index => $fields) {
             $block = $blocks[$index];
@@ -574,10 +637,10 @@ class Blocks extends Repeater
                 continue;
             }
             foreach ($fields as $name => $related) {
-                $reference = function (mixed $item) use ($found, $related, $serializer): mixed {
+                $reference = function (mixed $item) use ($lookups, $related, $serializer): mixed {
                     $id = self::idOf($item);
                     if ($id !== null && $related !== null) {
-                        $item = $found[$related->id()][$id] ?? $item;
+                        $item = $lookups->item($related->id(), $id) ?? $item;
                     }
 
                     return is_object($item) ? $serializer->reference($related, $item) : $item;
@@ -597,14 +660,15 @@ class Blocks extends Repeater
      * (`{ "id", "resource", "label", "media", "transform" }`), as Panneau does for the media
      * fields of an item: the media items, and the `{ "id", "resource", "transform" }` that
      * blocks stored, or that the page's cast resolved with their edits (`withMediaIds()`), found
-     * within their library's scope, with one query per library for the whole list. A value keeps
-     * its `transform`, the edits of the image for this use. A media that isn't in its library
-     * anymore keeps its id, library and transform.
+     * within their library's scope, with one query per library for every block that the lookups
+     * collected (#134). A value keeps its `transform`, the edits of the image for this use. A
+     * media that isn't in its library anymore keeps its id, library and transform. While the
+     * lookups collect, the ids are queued and the blocks are left as they are.
      *
      * @param  array<array-key, mixed>  $blocks
      * @return array<array-key, mixed>
      */
-    private function withMediaReferences(array $blocks): array
+    private function withMediaReferences(array $blocks, BlockLookups $lookups): array
     {
         $resources = app(ResourceRegistry::class);
         $libraries = [];
@@ -631,26 +695,20 @@ class Blocks extends Repeater
             });
         }
 
-        $found = [];
         foreach ($ids as $libraryId => $libraryIds) {
-            $library = $resources->find($libraryId);
-            if (! $library instanceof MediaResource) {
-                continue;
-            }
-            $repository = $resources->repository($library);
-            $items = $repository->query(new ResourceQuery(
-                perPage: count($libraryIds),
-                scope: $library->repositoryScope(request()),
-                ids: array_map(strval(...), array_keys($libraryIds)),
-            ));
-            foreach ($items->items() as $item) {
-                $found[$libraryId][$repository->id($item)] = $item;
+            foreach (array_keys($libraryIds) as $id) {
+                $lookups->queue($libraryId, (string) $id);
             }
         }
+        if ($lookups->collecting) {
+            return $blocks;
+        }
+        // Found already, unless the blocks weren't collected
+        $lookups->load();
 
-        $references = function (Media $field, mixed $value) use ($librariesOf, $found, $resources): mixed {
+        $references = function (Media $field, mixed $value) use ($librariesOf, $lookups, $resources): mixed {
             $libraries = $librariesOf($field);
-            $reference = function (mixed $entry) use ($libraries, $found, $resources): mixed {
+            $reference = function (mixed $entry) use ($libraries, $lookups, $resources): mixed {
                 if (is_object($entry)) {
                     $library = self::libraryOfItem($libraries, $entry);
                     if ($library !== null) {
@@ -663,7 +721,7 @@ class Blocks extends Repeater
                 }
                 $id = is_array($entry) ? Media::idOf($entry) : null;
                 $library = is_array($entry) ? self::libraryOf($libraries, $entry) : null;
-                $item = $id !== null && $library !== null ? ($found[$library->id()][$id] ?? null) : null;
+                $item = $id !== null && $library !== null ? $lookups->item($library->id(), $id) : null;
                 if (! is_array($entry) || $library === null || $item === null) {
                     return $entry;
                 }
