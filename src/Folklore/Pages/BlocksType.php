@@ -178,13 +178,35 @@ class BlocksType extends ListType
      */
     public function withIds(array $blocks): array
     {
+        return $this->identify($blocks, false);
+    }
+
+    /**
+     * Gives a new id to each block, at every level, as `withIds()` finds them: the blocks of a
+     * copy, which never share their ids with the original's (docs/decisions/0027).
+     *
+     * @param  array<array-key, mixed>  $blocks
+     * @return array<array-key, mixed>
+     */
+    public function withNewIds(array $blocks): array
+    {
+        return $this->identify($blocks, true);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $blocks
+     * @return array<array-key, mixed>
+     */
+    private function identify(array $blocks, bool $renew): array
+    {
         $union = $this->getOf();
         foreach ($blocks as $index => $block) {
             if (! is_array($block)) {
                 continue;
             }
             $id = $block['id'] ?? null;
-            if ((! is_string($id) && ! is_int($id)) || (string) $id === '') {
+            if ($renew || (! is_string($id) && ! is_int($id)) || (string) $id === '') {
+                unset($block['id']);
                 $block = ['id' => 'blk_'.strtolower((string) Str::ulid()), ...$block];
             } else {
                 $block['id'] = (string) $id;
@@ -193,10 +215,10 @@ class BlocksType extends ListType
             $variant = $union instanceof UnionType ? $union->getVariant($block[$union->getDiscriminator()] ?? null) : null;
             if (! is_null($variant)) {
                 foreach (BlockPaths::in($variant) as $path => $list) {
-                    $block = BlockPaths::map($block, $path, fn (array $children): array => $list->withIds($children));
+                    $block = BlockPaths::map($block, $path, fn (array $children): array => $list->identify($children, $renew));
                 }
             } elseif (is_array($block['blocks'] ?? null)) {
-                $block['blocks'] = $this->withIds($block['blocks']);
+                $block['blocks'] = $this->identify($block['blocks'], $renew);
             }
             $blocks[$index] = $block;
         }

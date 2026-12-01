@@ -2,7 +2,9 @@
 
 namespace Folklore\Tests\Feature\Repositories\Fixtures;
 
+use Folklore\Contracts\Repositories\DuplicatesEntities as DuplicatesEntitiesContract;
 use Folklore\Repositories\Concerns\ChecksSlugs;
+use Folklore\Repositories\Concerns\DuplicatesEntities;
 use Folklore\Repositories\Entities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,13 +12,14 @@ use LogicException;
 
 /**
  * Articles, filtered by workspace, status and publication date, searched by title. Their
- * localized slug is given as `slug` (`['fr' => …, 'en' => …]`) and stored per locale.
+ * localized slug is given as `slug` (`['fr' => …, 'en' => …]`) and stored per locale. They
+ * are copied with their attributes and a new uid.
  *
  * @extends Entities<Article, ArticleEntity>
  */
-class Articles extends Entities implements ArticlesContract
+class Articles extends Entities implements ArticlesContract, DuplicatesEntitiesContract
 {
-    use ChecksSlugs;
+    use ChecksSlugs, DuplicatesEntities;
 
     /**
      * @var list<string>
