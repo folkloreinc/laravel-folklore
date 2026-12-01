@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.19] - 2026-12-01
+
+The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
+
 ### Added
 
 - The duplicate of Panneau 5 on Folklore repositories ([#156](https://github.com/folkloreinc/laravel-folklore/issues/156), [decisions/0027](docs/decisions/0027-duplicating-entities.md)): the `panneau` module's adapter implements `Duplicable`, for the resources that opt in with `duplication()` on a repository that copies its entities, with the new `Contracts\Repositories\DuplicatesEntities` and the `Repositories\Concerns\DuplicatesEntities` trait. The copy has the entity's attributes and JSON data, its blocks with new ids at every level, the same media under the same handles, the relations of the duplication and the free slugs Panneau gives, in one transaction. The pages repository implements it: a copy of a page isn't published and has no handle. Nothing is duplicable until a resource opts in; the standard `Pages` resource doesn't. `BlocksType::withNewIds()` gives new ids to a list of blocks.
@@ -378,7 +382,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.18...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.19...v2.x
+[2.0.0-alpha.19]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.19
 [2.0.0-alpha.18]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.18
 [2.0.0-alpha.17]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.17
 [2.0.0-alpha.16]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.16
