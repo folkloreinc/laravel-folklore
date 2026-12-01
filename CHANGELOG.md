@@ -8,8 +8,13 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The pages repository fills a page's data from the page model's schema, with `JsonData::fill()`, instead of the 1.x fill (`$jsonAttributeFillable = '*'`) ([#213](https://github.com/folkloreinc/laravel-folklore/issues/213)). It stores the keys that the schema declares, and refuses the others when the root is closed (`additional(false)`): a key of the input that is neither fillable nor in the schema is no longer stored in `data`. Add the keys that a site's pages store to its page model's schema, or declare `protected $jsonAttributeFillable = '*';` in its pages repository to keep the 1.x fill ([upgrade](docs/upgrade.md#pages-and-blocks)). A block saved through it has its `type` first, then its `id`, as `JsonData::fill()` stores the objects of a union.
+
 ### Fixed
 
+- The pages repository reads and writes the model of `site.pages.model`, not always `Folklore\Models\Page`, so that a site's page model, its schema, its `$entitiesByType` and its closed root apply on every save and every list ([#213](https://github.com/folkloreinc/laravel-folklore/issues/213)).
 - The 1.x entities backed by a model, `Entities\Page`, `Entities\User` and the organisations' entities, return their model's entity key as their `id()` when the model implements `HasEntityKey`, as `ModelEntity` does, so that `findById($entity->id())` finds them: a site's page model that extends the module's with an entity key no longer fails to be found after it is created, nor to be created through the Panneau adapter. `to_id()` gives the key of such an entity's model, the value of a foreign key, so the params of `QueriesRelations` take these entities ([#212](https://github.com/folkloreinc/laravel-folklore/issues/212), [decisions/0015](docs/decisions/0015-entity-key.md)). Nothing changes for a model that doesn't implement `HasEntityKey`.
 - The base repository qualifies the column of the entity key with the model's table in `findById()`, `update()`, `destroy()`, `valueById()` and the `ids` and `except` of `queryEntities()`, so a repository whose `buildQueryFromParams()` joins a table with the same column, such as `id`, no longer fails with an ambiguous column ([#215](https://github.com/folkloreinc/laravel-folklore/issues/215)).
 - `folklore:upgrade --check` reads the declared paths of a column from `folklore/laravel-json-data`, which resolves them against each stored value, instead of matching their patterns itself: with a release of `laravel-json-data` whose paths in a union carry a condition on the type (`blocks.*[type=text].image`), the references in blocks are still counted as declared, instead of being reported at undeclared paths.
