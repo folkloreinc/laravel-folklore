@@ -5,6 +5,7 @@ namespace Folklore\Upgrade\Checks;
 use Folklore\Eloquent\JsonDataCast as LegacyJsonDataCast;
 use Folklore\JsonData\JsonData;
 use Folklore\JsonData\JsonDataCast;
+use Folklore\JsonData\Support\Paths;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Site;
 use Folklore\Upgrade\Upgrade;
@@ -387,15 +388,18 @@ class StoredReferencesCheck implements Check
         $undeclared = [];
         $declares = false;
         foreach (self::storedValues($model, $attribute, $limit) as $value) {
-            $patterns = null;
+            $declaredPaths = null;
             if ($cast) {
                 $patterns = [];
                 foreach (JsonData::referencePaths($model, $attribute, $value) as $entry) {
-                    array_push($patterns, ...array_map(self::pathExpression(...), $entry['paths']));
+                    array_push($patterns, ...$entry['paths']);
                 }
                 $declares = $declares || count($patterns) > 0;
+                // The concrete paths of the value that the patterns match, as laravel-json-data
+                // matches them: the form of the patterns is its own
+                $declaredPaths = array_fill_keys(array_map(strval(...), Paths::matching($patterns, $value)), true);
             }
-            $this->collect($value, '', '', $patterns, $declared, $undeclared);
+            $this->collect($value, '', '', $declaredPaths, $declared, $undeclared);
         }
         ksort($declared);
         ksort($undeclared);
@@ -408,17 +412,6 @@ class StoredReferencesCheck implements Check
         }
 
         return ['declared' => $declared, 'undeclared' => $paths, 'declares' => $declares];
-    }
-
-    /**
-     * The regular expression of a declared path pattern, as laravel-json-data matches it
-     * against the concrete paths of the data: `*` is one segment, `**` any number of them.
-     */
-    protected static function pathExpression(string $pattern): string
-    {
-        $quoted = preg_quote(str_replace(['**', '*'], ['__full_wildcard__', '__wildcard__'], $pattern), '/');
-
-        return '/^'.str_replace(['__full_wildcard__', '__wildcard__'], ['.*?', '[^\.]+'], $quoted).'$/';
     }
 
     /**
@@ -451,34 +444,26 @@ class StoredReferencesCheck implements Check
 
     /**
      * Collects the strings that look like references, by path with a `*` for list
-     * indexes: into `$declared` where the concrete path matches one of the patterns (or
-     * with no patterns, for a plain JSON cast), else into `$undeclared`.
+     * indexes: into `$declared` where the concrete path is one of the declared paths (or
+     * without declared paths, for a plain JSON cast), else into `$undeclared`.
      *
      * @param  array<mixed>  $value
-     * @param  list<string>|null  $patterns
+     * @param  array<string, true>|null  $paths  The concrete declared paths, as keys.
      * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $declared
      * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $undeclared
      */
-    protected function collect(array $value, string $prefix, string $concretePrefix, ?array $patterns, array &$declared, array &$undeclared): void
+    protected function collect(array $value, string $prefix, string $concretePrefix, ?array $paths, array &$declared, array &$undeclared): void
     {
         foreach ($value as $segment => $item) {
             $path = $prefix.(is_int($segment) ? '*' : $segment);
             $concrete = $concretePrefix.$segment;
             if (is_array($item)) {
-                $this->collect($item, $path.'.', $concrete.'.', $patterns, $declared, $undeclared);
+                $this->collect($item, $path.'.', $concrete.'.', $paths, $declared, $undeclared);
             } elseif (is_string($item) && preg_match('#^('.JsonData::KEY_PATTERN.')://(\S+)$#', $item, $match) === 1) {
                 if (in_array(strtolower($match[1]), JsonCodeCheck::URL_SCHEMES, true)) {
                     continue;
                 }
-                $isDeclared = is_null($patterns);
-                foreach ($patterns ?? [] as $expression) {
-                    if (preg_match($expression, $concrete) === 1) {
-                        $isDeclared = true;
-
-                        break;
-                    }
-                }
-                if ($isDeclared) {
+                if (is_null($paths) || isset($paths[$concrete])) {
                     self::count($declared, $path, $match[1], $match[2]);
                 } else {
                     self::count($undeclared, $path, $match[1], $match[2]);

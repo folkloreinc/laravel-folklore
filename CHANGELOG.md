@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- `folklore:upgrade --check` reads the declared paths of a column from `folklore/laravel-json-data`, which resolves them against each stored value, instead of matching their patterns itself: with a release of `laravel-json-data` whose paths in a union carry a condition on the type (`blocks.*[type=text].image`), the references in blocks are still counted as declared, instead of being reported at undeclared paths.
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
