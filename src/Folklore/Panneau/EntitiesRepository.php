@@ -2,13 +2,16 @@
 
 namespace Folklore\Panneau;
 
+use Closure;
 use Folklore\Contracts\Entities\Entity;
 use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Repositories\ChecksSlugs as RepositoryChecksSlugs;
+use Folklore\Contracts\Repositories\DuplicatesEntities;
 use Folklore\Contracts\Repositories\Entities;
 use Folklore\Contracts\Repositories\QueriesEntities;
 use Folklore\Contracts\Repositories\QueryContextResolver;
 use Folklore\Repositories\Concerns\ChecksSlugs as ChecksSlugsConcern;
+use Folklore\Repositories\Concerns\DuplicatesEntities as DuplicatesEntitiesConcern;
 use Folklore\Repositories\Query\EntitiesQuery;
 use Folklore\Repositories\Query\Sort as EntitiesSort;
 use Folklore\Repositories\Query\SortDirection;
@@ -20,9 +23,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 use LogicException;
 use Panneau\Contracts\Repositories\ChecksSlugs;
+use Panneau\Contracts\Repositories\Duplicable;
 use Panneau\Contracts\ResourceRepository;
 use Panneau\Query\ResourceQuery;
 use Panneau\Query\Sort;
+use Panneau\Resources\Duplication;
 
 /**
  * The `ResourceRepository` of a Folklore repository: a Panneau 5 resource returns the
@@ -47,11 +52,16 @@ use Panneau\Query\Sort;
  *   that has one (`HasModel`). Otherwise it is null, which disables the `If-Match` check.
  * - Unique slugs are looked up by the repository's `slugExists()`
  *   (`Contracts\Repositories\ChecksSlugs`).
+ * - Items are duplicated by the repository's `duplicateEntity()`
+ *   (`Contracts\Repositories\DuplicatesEntities`, docs/decisions/0027), for the resources that
+ *   opt in with `duplication()`: its relations are the model's relations to copy. A resource
+ *   that opts in on a repository that can't copy its entities fails when Panneau reads its
+ *   definition.
  *
  * Extend it to change any of these, and register the subclass for the repository's contract
  * with `Panneau::repositoryAdapter()`.
  */
-class EntitiesRepository implements ChecksSlugs, ResourceRepository
+class EntitiesRepository implements ChecksSlugs, Duplicable, ResourceRepository
 {
     /**
      * The params that the base repository reads itself, which a filter can't set.
@@ -168,6 +178,49 @@ class EntitiesRepository implements ChecksSlugs, ResourceRepository
         }
 
         return $repository->slugExists($field, $value, $locale, $exceptId, $values);
+    }
+
+    /**
+     * Copies the entity with the repository's `duplicateEntity()`, and finds the copy again
+     * within the scope, as the next request will, all in a transaction of the database
+     * connection (`connection()`): a copy outside the scope is rolled back. The scope isn't
+     * written: the copy keeps the entity's values, which put it within the scope.
+     */
+    public function duplicate(object $item, array $scope, Duplication $duplication, array $values = [], ?Closure $before = null, ?Closure $after = null): object
+    {
+        $id = $this->id($item);
+        $repository = $this->duplicatingRepository($this->scoped($scope));
+
+        return $this->connection()->transaction(function () use ($repository, $id, $duplication, $values, $before, $after): Entity {
+            $copy = $repository->duplicateEntity($id, $values, $duplication->relationsToCopy(), $before, $after);
+
+            return $repository->findById($copy->id()) ?? throw new LogicException(sprintf(
+                '%s copied an entity outside the scope of its resource, and nothing was saved. Change the values that put it within the scope in the resource\'s duplicating().',
+                $this->repository::class,
+            ));
+        });
+    }
+
+    /**
+     * The relations of the duplication are the model's, which the repository checks.
+     */
+    public function checkDuplication(Duplication $duplication): void
+    {
+        $this->duplicatingRepository($this->repository)->checkDuplicatedRelations($duplication->relationsToCopy());
+    }
+
+    private function duplicatingRepository(Entities&QueriesEntities $repository): Entities&QueriesEntities&DuplicatesEntities
+    {
+        if (! $repository instanceof DuplicatesEntities) {
+            throw new LogicException(sprintf(
+                '%s can\'t copy its entities: implement %s, with %s for a repository that extends the base repository.',
+                $this->repository::class,
+                DuplicatesEntities::class,
+                DuplicatesEntitiesConcern::class,
+            ));
+        }
+
+        return $repository;
     }
 
     /**

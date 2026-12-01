@@ -215,7 +215,22 @@ final class ArticlesResource extends Resource
 - **The version** is a hash of the attributes of the entity's model as read or last saved (`getRawOriginal()`), for an entity that implements `HasModel`, and null otherwise, which turns off Panneau's `If-Match` check. `updated_at` would keep the same version for two saves in the same second. Creates and updates find the entity again, so the version they return is the one the next update compares, whatever the database does to the stored values (`jsonb`).
 - **Unique slugs.** The adapter implements Panneau's `ChecksSlugs` with the repository's `slugExists()` (`Contracts\Repositories\ChecksSlugs`), within the scope. A repository opts in with the `Repositories\Concerns\ChecksSlugs` trait, which looks the slug up in the column named after its field, or `{field}_{locale}` for a localized slug (`slug_fr`, as the pages models have them), deleted entities included, as Panneau's `EloquentRepository` does. It overrides `getSlugColumn()` to look elsewhere, or `newSlugQuery()` to narrow the lookup with the form's values (a page's parent). The trait is opt-in, so that the method doesn't clash with a repository that already has a `slugExists()`. Checking a slug on a repository without it throws a `LogicException`.
 - `Testing\PanneauRepositoryContractTests` checks a repository through the adapter: it finds what it creates within the scope, not what is outside it, and the version of a saved item is the one found next.
-- Not adapted yet: Panneau's `ChunkedQuery` (queued actions), `Duplicable` and `Restorable`.
+- **Duplicating is opt-in** ([decisions/0027](decisions/0027-duplicating-entities.md)). The adapter implements Panneau's `Duplicable` with the repository's `duplicateEntity()` (`Contracts\Repositories\DuplicatesEntities`), and finds the copy again within the scope, in one transaction. A repository opts in with the `Repositories\Concerns\DuplicatesEntities` trait, as the pages repository does, and a resource with `duplication()`; a resource that opts in on a repository without it fails when Panneau reads its definition. The copy is the model's `replicate()`, without its key, dates and entity key, with its JSON data as stored, so its references keep their targets and the cast syncs their media to it, its blocks with new ids at every level, the relations of the duplication (the pivot rows of a `BelongsToMany` such as `medias`, the copied children of a `HasMany`), then Panneau's values (the free slugs) through `saveData()`. The repository's `prepareDuplicate()` changes what the copy keeps: a copy of a page isn't published and has no handle.
+
+  ```php
+  use Panneau\Resources\Duplication;
+
+  class Pages extends \Folklore\Panneau\Resources\Pages
+  {
+      public function duplication(): ?Duplication
+      {
+          // `medias`: the media attached by handle outside the page's data
+          return Duplication::make()->relations(['medias']);
+      }
+  }
+  ```
+
+- Not adapted yet: Panneau's `ChunkedQuery` (queued actions) and `Restorable`.
 
 ### Page fields
 

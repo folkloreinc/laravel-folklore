@@ -4,16 +4,19 @@ namespace Folklore\Repositories;
 
 use Folklore\Contracts\Entities\Page as PageContract;
 use Folklore\Contracts\Repositories\ChecksSlugs;
+use Folklore\Contracts\Repositories\DuplicatesEntities;
 use Folklore\Contracts\Repositories\Pages as PagesRepositoryContract;
 use Folklore\Contracts\Repositories\SearchesEntities;
 use Folklore\JsonData\Contracts\LocaleResolver;
 use Folklore\Models\Page as PageModel;
 use Folklore\Repositories\Concerns\ChecksSlugs as ChecksSlugsConcern;
+use Folklore\Repositories\Concerns\DuplicatesEntities as DuplicatesEntitiesConcern;
 use Folklore\Repositories\Concerns\GivesBlockIds;
 use Folklore\Repositories\Query\JsonPath;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
 /**
@@ -23,10 +26,14 @@ use Illuminate\Support\Arr;
  *
  * The `search` param finds the pages whose title has it, in any locale of the site
  * (`SearchesEntities`), and the `order` param sorts by `title` in the current locale.
+ *
+ * A page is copied with its data, its blocks with new ids and the media of its references
+ * (`DuplicatesEntities`, docs/decisions/0027): the copy is not published and has no handle,
+ * and its slugs are those given as `slug`, or else made again from its data.
  */
-class Pages extends Entities implements ChecksSlugs, PagesRepositoryContract, SearchesEntities
+class Pages extends Entities implements ChecksSlugs, DuplicatesEntities, PagesRepositoryContract, SearchesEntities
 {
-    use ChecksSlugsConcern, GivesBlockIds;
+    use ChecksSlugsConcern, DuplicatesEntitiesConcern, GivesBlockIds;
 
     protected $jsonAttributeFillable = '*';
 
@@ -83,6 +90,22 @@ class Pages extends Entities implements ChecksSlugs, PagesRepositoryContract, Se
     public function update(string $id, $data): ?PageContract
     {
         return parent::update($id, $data);
+    }
+
+    /**
+     * The copy of a page is not published, and has no handle: a handle names one page, such
+     * as `home`. Its slug columns are made again when it is saved, from the slugs given as
+     * `slug`, or else from its data, as for a new page.
+     */
+    protected function prepareDuplicate(Model $copy, Model $source): void
+    {
+        $copy->setAttribute('published', false);
+        $copy->setAttribute('handle', null);
+        foreach (array_keys($copy->getAttributes()) as $attribute) {
+            if (str_starts_with((string) $attribute, 'slug_')) {
+                $copy->setAttribute((string) $attribute, null);
+            }
+        }
     }
 
     /**

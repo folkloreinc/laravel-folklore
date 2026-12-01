@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Added
+
+- The duplicate of Panneau 5 on Folklore repositories ([#156](https://github.com/folkloreinc/laravel-folklore/issues/156), [decisions/0027](docs/decisions/0027-duplicating-entities.md)): the `panneau` module's adapter implements `Duplicable`, for the resources that opt in with `duplication()` on a repository that copies its entities, with the new `Contracts\Repositories\DuplicatesEntities` and the `Repositories\Concerns\DuplicatesEntities` trait. The copy has the entity's attributes and JSON data, its blocks with new ids at every level, the same media under the same handles, the relations of the duplication and the free slugs Panneau gives, in one transaction. The pages repository implements it: a copy of a page isn't published and has no handle. Nothing is duplicable until a resource opts in; the standard `Pages` resource doesn't. `BlocksType::withNewIds()` gives new ids to a list of blocks.
+
 ### Changed
 
 - `config/site.php` documents every key in its own comment block, with the `Modules` block before `modules`, and gains the keys that the package read without listing them: `medias.references.accept` (`null`), `medias.references.other_key` (`true`) and `medias.download.allowed_hosts` (`null`), with their defaults, and `medias.download.max_size`, in a comment, since a value would replace the medias repository's `$downloadMaxSize` (1 GB) ([#116](https://github.com/folkloreinc/laravel-folklore/issues/116)). Nothing changes for a site: the defaults are those of the code. A site that publishes its config can copy them.
