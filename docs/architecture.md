@@ -56,7 +56,6 @@ Modules are turned on in `config/site.php`, which 1.x already uses (`site.medias
     'customerio' => false,    // Customer.io client and mail transport, when `services.customerio` is set
     'google' => false,        // Google Maps, Places and Drive
     'pubnub' => false,        // `pubnub` broadcast driver
-    'pubsubhubbub' => false,  // PubSubHubbub client and commands, when `pubsubhubbub` is set (removed in 2.0)
 ],
 ```
 

@@ -8,6 +8,14 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The `pubsubhubbub` module is removed, as [decisions/0012](docs/decisions/0012-other-modules.md) settled and `folklore:upgrade --check` already reported: `Services\PubSubHubbub\*`, `Contracts\Services\PubSubHubbub\*`, the `pubsubhubbub:subscribe` and `pubsubhubbub:unsubscribe` commands and the `site.modules.pubsubhubbub` switch. A site that turns it on gets nothing registered, and `folklore:upgrade --check` keeps reporting it: move the code into the application, or keep the site on 1.1 ([#221](https://github.com/folkloreinc/laravel-folklore/issues/221)).
+
+### Fixed
+
+- No file of the package imports a class of an application (`App\`) or of another project (`Urbania\`) anymore: the PubSubHubbub manager, now removed, named them in its docblocks ([#221](https://github.com/folkloreinc/laravel-folklore/issues/221)).
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
