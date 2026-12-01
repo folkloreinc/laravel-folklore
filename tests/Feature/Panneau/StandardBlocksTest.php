@@ -204,7 +204,7 @@ class StandardBlocksTest extends StandardResourcesTestCase
         ])->assertCreated();
 
         $stored = json_decode((string) DB::table('pages')->where('id', $created->json('data.id'))->value('data'), true)['blocks'][0];
-        $this->assertSame(['id', 'type', 'body', 'author'], array_keys($stored));
+        $this->assertSame(['type', 'id', 'body', 'author'], array_keys($stored));
     }
 
     public function test_the_schemas_have_the_properties_of_their_fields()
@@ -228,6 +228,6 @@ class StandardBlocksTest extends StandardResourcesTestCase
 
         $stored = json_decode((string) DB::table('pages')->where('id', $id)->value('data'), true)['blocks'][0];
 
-        $this->assertSame(['id', 'type', 'title'], array_keys($stored));
+        $this->assertSame(['type', 'id', 'title'], array_keys($stored));
     }
 }

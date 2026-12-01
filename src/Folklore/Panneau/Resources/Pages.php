@@ -171,7 +171,7 @@ class Pages extends Resource
     }
 
     /**
-     * Required, in each locale of the admin (`panneau.locales`), as Panneau requires a
+     * Required, in each locale of the admin (those of the current panel), as Panneau requires a
      * localized field.
      */
     protected function titleField(): Field

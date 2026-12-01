@@ -191,9 +191,6 @@ return [
 
         // The `pubnub` broadcast driver, on pubnub/pubnub
         'pubnub' => false,
-
-        // PubSubHubbub client and commands, when `pubsubhubbub` is set (removed in 2.0)
-        'pubsubhubbub' => false,
     ],
 
 ];

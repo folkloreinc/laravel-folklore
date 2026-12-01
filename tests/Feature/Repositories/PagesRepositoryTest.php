@@ -71,7 +71,7 @@ class PagesRepositoryTest extends TestCase
         $this->assertSame('Nested', $blocks[1]->blocks()[0]->body());
 
         $stored = json_decode((string) DB::table('pages')->where('id', $page->id())->value('data'), true)['blocks'];
-        $this->assertSame(['id', 'type', 'body'], array_keys($stored[0]));
+        $this->assertSame(['type', 'id', 'body'], array_keys($stored[0]));
         $this->assertMatchesRegularExpression('/^blk_[0-9a-z]{26}$/', $stored[0]['id']);
         $this->assertSame($stored[1]['blocks'][0]['id'], $blocks[1]->blocks()[0]->id());
         $this->assertNotSame($stored[0]['id'], $stored[1]['id']);

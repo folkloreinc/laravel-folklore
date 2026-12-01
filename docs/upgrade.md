@@ -231,6 +231,8 @@ public function jsonDataSchema(string $attribute): ?ObjectType
 }
 ```
 
+Since 2.0.0-alpha.20, the pages repository reads and writes the model of `site.pages.model`, and fills a page's data from its schema, with `JsonData::fill()` ([#213](https://github.com/folkloreinc/laravel-folklore/issues/213)). It stores the keys of the schema only, and refuses the others once the root is closed. Up to alpha.19, it read and wrote `Folklore\Models\Page` and stored every key that isn't fillable in `data`. Add the keys that the site's pages store to its page model's schema, as above, or declare `protected $jsonAttributeFillable = '*';` in its pages repository to keep the 1.x fill.
+
 ### Blocks of other models
 
 A 1.1 site can attach blocks to any model through `blocks_pivot`. Since 2.0.0-alpha.18, their blocks go into the model's JSON as a page's do, with the site's block types ([decisions/0026](decisions/0026-blocks-in-other-models.md)):

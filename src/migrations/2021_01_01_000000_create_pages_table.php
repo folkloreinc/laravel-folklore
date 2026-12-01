@@ -1,5 +1,6 @@
 <?php
 
+use Folklore\JsonData\Contracts\LocaleResolver;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -14,7 +15,11 @@ return new class extends Migration
     public function up()
     {
         Schema::create('pages', function (Blueprint $table) {
+            // laravel-locale's locales, or else the site's (`site.locales`, then `json-data.locales`)
             $locales = config('locale.locales');
+            if (! is_array($locales)) {
+                $locales = app(LocaleResolver::class)->locales();
+            }
             $table->id();
             $table
                 ->string('handle')
