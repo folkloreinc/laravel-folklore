@@ -6,6 +6,7 @@ use Folklore\Eloquent\MediaUsagesSync;
 use Folklore\Entities\Block;
 use Folklore\JsonData\Schema\Compiler;
 use Folklore\JsonData\Schema\Json;
+use Folklore\JsonData\Support\Paths;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Tests\Feature\Eloquent\JsonDataTestCase;
@@ -49,9 +50,24 @@ class BlockRegistryTest extends JsonDataTestCase
     public function test_a_type_that_holds_blocks_is_not_offered_at_the_deepest_level()
     {
         $this->assertSame(['text'], array_keys($this->registry()->union(2)->getVariants()));
+
+        // The references are declared down to the blocks of the deepest level, and not in a
+        // stack there: matched against data, whatever the form of the compiled paths
+        $data = [
+            'image' => 'media://cover',
+            'parent' => 'page://1',
+            'blocks' => [
+                ['type' => 'text', 'image' => 'media://one'],
+                ['type' => 'stack', 'blocks' => [
+                    ['type' => 'text', 'image' => 'media://two'],
+                    ['type' => 'stack', 'blocks' => [['type' => 'text', 'image' => 'media://three']]],
+                ]],
+            ],
+        ];
+        $patterns = collect(Compiler::compile((new Page)->jsonDataSchema('data'))['references'])->pluck('path')->all();
         $this->assertSame(
-            ['blocks.*.blocks.*.image', 'blocks.*.image', 'image', 'parent'],
-            collect(Compiler::compile((new Page)->jsonDataSchema('data'))['references'])->pluck('path')->sort()->values()->all(),
+            ['blocks.0.image', 'blocks.1.blocks.0.image', 'image', 'parent'],
+            collect(Paths::matching($patterns, $data))->map(fn (int|string $path): string => (string) $path)->sort()->values()->all(),
         );
     }
 
