@@ -2,6 +2,8 @@
 
 namespace Folklore\Tests\Feature\Upgrade;
 
+use Folklore\Contracts\Entities\Contact;
+use Folklore\Contracts\Services\CustomerIo\Customer;
 use Folklore\Eloquent\JsonData;
 use Folklore\Models\Media;
 use Folklore\ServiceProvider;
@@ -142,6 +144,93 @@ class UpgradeCheckTest extends TestCase
         $this->assertSame(['app/Panneau/PanneauServiceProvider.php:5 (Folklore\\Panneau\\Fields\\PageSlug)'], $fields->locations);
     }
 
+    public function test_the_panneau_plugin_lists_every_class_of_its_directory()
+    {
+        $directory = realpath(__DIR__.'/../../../src/Folklore/Panneau');
+        $this->assertNotFalse($directory);
+        $classes = [];
+        foreach ((new Filesystem)->allFiles($directory) as $file) {
+            $classes[] = 'Folklore\\Panneau\\'.str_replace('/', '\\', substr($file->getRelativePathname(), 0, -4));
+        }
+
+        // A class of the plugin that the list misses is reported as removed 1.x code
+        $this->assertEqualsCanonicalizing($classes, RemovedModulesCheck::PANNEAU_PLUGIN);
+
+        // The classes of Panneau 1.x (the `v1.1` branch): those whose names the plugin takes
+        // are the 1.x admin's without Panneau 5
+        $legacy = [
+            'Folklore\\Panneau\\Fields\\Block',
+            'Folklore\\Panneau\\Fields\\Blocks',
+            'Folklore\\Panneau\\Fields\\Page',
+            'Folklore\\Panneau\\Fields\\PageSlug',
+            'Folklore\\Panneau\\Fields\\PageSlugLocalized',
+            'Folklore\\Panneau\\Resources\\BlockWithBlocks',
+            'Folklore\\Panneau\\Resources\\Medias',
+        ];
+        $this->assertEqualsCanonicalizing(
+            array_values(array_intersect($legacy, $classes)),
+            [...RemovedModulesCheck::PANNEAU_1X_FIELDS, ...RemovedModulesCheck::PANNEAU_1X_RESOURCES],
+        );
+    }
+
+    public function test_an_admin_on_the_panneau_plugin_is_not_reported_as_removed()
+    {
+        $files = [
+            'app/Panneau/Resources/Pages.php' => "<?php\n\nnamespace App\\Panneau\\Resources;\n\nuse Folklore\\Panneau\\Resources\\Concerns\\EditsFields;\nuse Folklore\\Panneau\\Resources\\Pages as BasePages;\n\nclass Pages extends BasePages\n{\n    use EditsFields;\n}\n",
+            'app/Providers/PanneauServiceProvider.php' => "<?php\n\nuse Folklore\\Panneau\\Fields\\Role;\nuse Folklore\\Panneau\\Policies\\MediaPolicy;\nuse Folklore\\Panneau\\Policies\\PagePolicy;\nuse Folklore\\Panneau\\Policies\\UserPolicy;\nuse Folklore\\Panneau\\Roles\\DefaultRoles;\nuse Folklore\\Panneau\\Roles\\UserRoleStore;\n",
+            'config/panneau.php' => "<?php\n\nreturn ['resources' => [\n    \\Folklore\\Panneau\\Resources\\Medias::class,\n    \\Folklore\\Panneau\\Resources\\Users::class,\n    \\Folklore\\Panneau\\Resources\\BlockWithBlocks::class,\n]];\n",
+        ];
+
+        $findings = $this->checkFiles(new RemovedModulesCheck, $files);
+
+        // Only the resource that 2.0 doesn't have
+        $this->assertSame(['config/panneau.php:6 (Folklore\\Panneau)'], $this->finding($findings, 'Panneau 1.x\'s fields and resources')->locations);
+        $this->assertNull($this->finding($findings, '`Medias` resource', required: false));
+
+        // Without Panneau 5, `Resources\Medias` is the resource of the 1.x admin
+        $check = new class extends RemovedModulesCheck
+        {
+            protected function hasPanneau5(): bool
+            {
+                return false;
+            }
+        };
+        $this->assertSame(
+            ['config/panneau.php:4 (Folklore\\Panneau\\Resources\\Medias)'],
+            $this->finding($this->checkFiles($check, $files), '`Medias` resource')->locations,
+        );
+    }
+
+    public function test_the_contact_contracts_are_kept_for_customer_io()
+    {
+        $findings = $this->checkFiles(new RemovedModulesCheck, [
+            'app/Entities/User.php' => "<?php\n\nuse Folklore\\Contracts\\Entities\\Contact;\nuse Folklore\\Contracts\\Entities\\Contactable;\nuse Folklore\\Contracts\\Entities\\Person;\n",
+        ]);
+
+        $this->assertNull($this->finding($findings, 'Contact', required: false));
+        $this->assertSame([], array_merge(...array_map(fn (Finding $finding) => $finding->locations, $findings)));
+        $this->assertTrue(is_subclass_of(Customer::class, Contact::class));
+    }
+
+    public function test_the_csv_export_of_google_drive_needs_parsecsv()
+    {
+        $composer = ['composer.json' => '{"require": {"folklore/laravel-folklore": "^1.1"}}'];
+        $sites = [
+            'the contract' => ['app/Console/Import.php' => "<?php\n\nuse Folklore\\Contracts\\Services\\Google\\Drive;\n\nclass Import\n{\n    public function handle(Drive \$drive)\n    {\n        return \$drive->loadCsvFromSheetUrl('https://docs.google.com/spreadsheets/d/1');\n    }\n}\n"],
+            'the call' => ['app/Console/Import.php' => "<?php\n\n\n\nclass Import\n{\n    public function handle()\n    {\n        return \$this->drive\n            ->loadCsvFromSheetUrl('https://docs.google.com/spreadsheets/d/1');\n    }\n}\n"],
+        ];
+
+        foreach ($sites as $name => $files) {
+            $parsecsv = $this->finding($this->checkFiles(new PackagesCheck, [...$composer, ...$files]), '`parsecsv/php-parsecsv`');
+            $this->assertSame(Severity::Todo, $parsecsv->severity, $name);
+            $this->assertSame('composer require parsecsv/php-parsecsv:^1.3', $parsecsv->fix, $name);
+            $this->assertContains($name === 'the call' ? 'app/Console/Import.php:10' : 'app/Console/Import.php:9', $parsecsv->locations, $name);
+        }
+
+        $required = ['composer.json' => '{"require": {"parsecsv/php-parsecsv": "^1.3"}}', ...$sites['the contract']];
+        $this->assertNull($this->finding($this->checkFiles(new PackagesCheck, $required), '`parsecsv/php-parsecsv`', required: false));
+    }
+
     public function test_it_reports_the_packages_the_site_no_longer_gets()
     {
         $this->turnModulesOff();
@@ -277,6 +366,102 @@ class UpgradeCheckTest extends TestCase
             'app/Http/Resources/ImageResource.php:13',
             'app/Http/Resources/ImageResource.php:14',
         ], $this->finding($findings, 'calls the entity through the resource')->locations);
+    }
+
+    public function test_a_line_that_the_rector_rule_fixed_is_not_reported_again()
+    {
+        $findings = $this->checkFiles(new MediasCheck, [
+            'app/Http/Resources/MediaResource.php' => <<<'PHP'
+                <?php
+
+                use Folklore\Http\Resources\MediaResource as FolkloreMediaResource;
+                use Illuminate\Http\Request;
+
+                class MediaResource extends FolkloreMediaResource
+                {
+                    public function toArray(Request $request): array
+                    {
+                        return array_merge(
+                            parent::toArray($request),
+                            ['panneauUrl' => route('medias.show', ['id' => $this->entity()->id()])],
+                            ['preview' => new FolkloreMediaResource($this->entity())],
+                            ['type' => $this->type()],
+                        );
+                    }
+                }
+                PHP,
+        ]);
+
+        // Not `$this->entity()->id()` nor `$this->entity()`, which the fix writes
+        $this->assertSame(['app/Http/Resources/MediaResource.php:14'], $this->finding($findings, 'calls the entity through the resource')->locations);
+        $this->assertNull($this->finding($findings, 'parent::toArray()', required: false));
+    }
+
+    public function test_it_reports_a_media_resource_that_gives_its_parent_something_else_than_the_request()
+    {
+        $resource = fn (string $signature, string $argument) => [
+            'app/Http/Resources/MediaResource.php' => "<?php\n\nuse Folklore\\Http\\Resources\\MediaResource as FolkloreMediaResource;\n\nclass MediaResource extends FolkloreMediaResource\n{\n    public function toArray({$signature})\n    {\n        return array_merge(\n            parent::toArray({$argument}),\n            [],\n        );\n    }\n}\n",
+        ];
+
+        foreach (['$request' => '$this', 'Request $request' => '$this', '$r' => '$request', '$request' => ''] as $signature => $argument) {
+            $finding = $this->finding($this->checkFiles(new MediasCheck, $resource($signature, $argument)), '`parent::toArray()` with something else than the request');
+            $this->assertSame(Severity::Breaking, $finding->severity);
+            $this->assertSame(['app/Http/Resources/MediaResource.php:10'], $finding->locations);
+            $this->assertStringContainsString('Pass the request', (string) $finding->fix);
+        }
+        foreach (['$request' => '$request', '\\Illuminate\\Http\\Request $r' => ' $r '] as $signature => $argument) {
+            $this->assertNull($this->finding($this->checkFiles(new MediasCheck, $resource($signature, $argument)), 'parent::toArray()', required: false));
+        }
+    }
+
+    public function test_an_image_size_made_with_the_name_of_a_size_is_not_reported()
+    {
+        $findings = $this->checkFiles(new MediasCheck, [
+            'app/Entities/Image.php' => <<<'PHP'
+                <?php
+
+                use Folklore\Entities\Image as BaseImage;
+                use Folklore\Entities\ImageSize;
+
+                class Image extends BaseImage
+                {
+                    public function sizes()
+                    {
+                        return [
+                            new ImageSize($this, $filter['id'], $format),
+                            new ImageSize($this, $size->name),
+                            new ImageSize($this, $size->id(), $format),
+                            new ImageSize($this, $filter, $format),
+                            new ImageSize($this, ['width' => 100], $format),
+                            new ImageSize($this, $sizes['large'], $format),
+                        ];
+                    }
+                }
+                PHP,
+        ]);
+
+        // The name of a size is what 2.0 takes; filters, in an array or a variable, are not
+        $this->assertSame([
+            'app/Entities/Image.php:14',
+            'app/Entities/Image.php:15',
+            'app/Entities/Image.php:16',
+        ], $this->finding($findings, 'new ImageSize')->locations);
+    }
+
+    public function test_set_filters_is_only_reported_where_the_images_of_folklore_are()
+    {
+        $findings = $this->checkFiles(new MediasCheck, [
+            'app/Console/SearchConsole.php' => "<?php\n\nuse Google\\Service\\SearchConsole\\ApiDimensionFilterGroup;\n\n\$group = new ApiDimensionFilterGroup;\n\$group->setFilters([\$filter]);\n",
+            'app/Entities/Image.php' => "<?php\n\nuse Folklore\\Entities\\Image as BaseImage;\n\nclass Image extends BaseImage\n{\n    public function thumbnail()\n    {\n        return \$this->setFilters(['thumbnail']);\n    }\n}\n",
+            'app/Http/Controllers/ImagesController.php' => "<?php\n\nuse Folklore\\Contracts\\Entities\\Image;\n\nfn (Image \$image) => \$image->setFilters(['large']);\n",
+            'resources/views/image.blade.php' => "<img src=\"{{ \$image->setFilters(['large'])->url() }}\">\n",
+        ]);
+
+        $this->assertSame([
+            'app/Entities/Image.php:9',
+            'app/Http/Controllers/ImagesController.php:5',
+            'resources/views/image.blade.php:1',
+        ], $this->finding($findings, 'setFilters')->locations);
     }
 
     public function test_a_model_that_is_a_fatal_error_is_reported_without_stopping_the_check()
@@ -615,6 +800,28 @@ class UpgradeCheckTest extends TestCase
         $site = new Site(self::SITE, $this->app['config'], $this->app['db'], Site::PATHS, $models);
 
         return array_values([...$check->check($site)]);
+    }
+
+    /**
+     * The findings of a check on a site made of the given files, by path.
+     *
+     * @param  array<string, string>  $files
+     * @return list<Finding>
+     */
+    private function checkFiles(Check $check, array $files): array
+    {
+        $filesystem = new Filesystem;
+        $site = sys_get_temp_dir().'/folklore-upgrade-site-'.bin2hex(random_bytes(4));
+        foreach ($files as $path => $contents) {
+            $filesystem->ensureDirectoryExists(dirname($site.'/'.$path));
+            file_put_contents($site.'/'.$path, $contents);
+        }
+
+        try {
+            return array_values([...$check->check(new Site($site, $this->app['config'], $this->app['db']))]);
+        } finally {
+            $filesystem->deleteDirectory($site);
+        }
     }
 
     /**

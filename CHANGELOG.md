@@ -8,6 +8,14 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- `folklore:upgrade --check` no longer reports the classes that the `panneau` module gained since the check was written as removed 1.x code: `Resources\Pages`, `Resources\Users`, `Resources\Medias`, `Resources\Concerns\EditsFields`, the policies, the roles and the `Role` field ([#197](https://github.com/folkloreinc/laravel-folklore/issues/197)). Without Panneau 5, `Folklore\Panneau\Resources\Medias` is reported as the 1.x resource, with the 1.x fields of the same names.
+- `folklore:upgrade --check` no longer reports the `Contact`, `Person` and `Contactable` contracts as removed: 2.0 keeps them, and the `customerio` module reads a customer's email and phone through `Contact` ([#166](https://github.com/folkloreinc/laravel-folklore/issues/166)).
+- `folklore:upgrade --check` no longer reports `new ImageSize($image, $size['id'], $format)`, whose second argument is already the name of a size, nor the `setFilters()` of other libraries: it is reported in the files that name Folklore's `Image` entity or contract, and in the views ([#166](https://github.com/folkloreinc/laravel-folklore/issues/166)).
+- `folklore:upgrade --check` no longer reports the lines of a subclass of `MediaResource` that call `$this->entity()`, which is what the Rector rule writes, and reports as breaking a `parent::toArray()` called with something else than the request, as `parent::toArray($this)` ([#149](https://github.com/folkloreinc/laravel-folklore/issues/149)).
+- `folklore:upgrade --check` reports `parsecsv/php-parsecsv` as missing for a site that names the contract `Folklore\Contracts\Services\Google\Drive`, or calls `loadCsvFromSheetUrl()`, not only the service's class. The findings of the packages that a class of the site needs list the lines, and the fix gives the version (`composer require parsecsv/php-parsecsv:^1.3`) ([#184](https://github.com/folkloreinc/laravel-folklore/issues/184)).
+
 ## [2.0.0-alpha.18] - 2026-11-30
 
 The block types move to `site.blocks`, and blocks go in the JSON of models other than pages, converted by `folklore:upgrade` ([#194](https://github.com/folkloreinc/laravel-folklore/issues/194), [decisions/0026](docs/decisions/0026-blocks-in-other-models.md), [upgrade](docs/upgrade.md#blocks-of-other-models)). No breaking change since alpha.17.
