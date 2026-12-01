@@ -68,33 +68,36 @@ class StoredReferencesCheck implements Check
             }
             foreach ($attributes as $attribute => $cast) {
                 try {
-                    $references = $this->references($model, $attribute, $site->limit);
+                    ['declared' => $references, 'undeclared' => $undeclared, 'declares' => $declares] = $this->read($model, $attribute, $cast !== null, $site->limit);
                 } catch (Throwable $e) {
                     yield Finding::info("`{$class}::{$attribute}` could not be read: ".$e->getMessage());
 
                     continue;
                 }
-                if (count($references) === 0) {
-                    continue;
-                }
 
-                $paths = [];
-                foreach ($references as $path => $keys) {
-                    foreach ($keys as $key => $found) {
-                        $paths[] = "{$attribute}.{$path} → {$key}:// ({$found['count']})";
-                        $identifiers[$key] = array_slice(array_values(array_unique([...$identifiers[$key] ?? [], ...$found['identifiers']])), 0, self::SAMPLE);
-                        $locations[$key][] = "{$class}::{$attribute}";
+                if (count($references) > 0) {
+                    $paths = [];
+                    foreach ($references as $path => $keys) {
+                        foreach ($keys as $key => $found) {
+                            $paths[] = "{$attribute}.{$path} → {$key}:// ({$found['count']})";
+                            $identifiers[$key] = array_slice(array_values(array_unique([...$identifiers[$key] ?? [], ...$found['identifiers']])), 0, self::SAMPLE);
+                            $locations[$key][] = "{$class}::{$attribute}";
+                        }
+                    }
+
+                    if ($cast === null) {
+                        yield Finding::todo(
+                            "`{$class}::{$attribute}` holds references that the cast doesn't know: it isn't cast with `JsonDataCast`, so the site's own code writes and syncs them.",
+                            'Cast it with `JsonDataCast` and declare these paths, with their keys, in `getJsonDataRelations()` or `jsonDataSchema()`.',
+                            $paths,
+                        );
+                    } else {
+                        yield Finding::info("`{$class}::{$attribute}` is cast with `JsonDataCast` and holds references.", null, $paths);
                     }
                 }
 
-                if ($cast === null) {
-                    yield Finding::todo(
-                        "`{$class}::{$attribute}` holds references that the cast doesn't know: it isn't cast with `JsonDataCast`, so the site's own code writes and syncs them.",
-                        'Cast it with `JsonDataCast` and declare these paths, with their keys, in `getJsonDataRelations()` or `jsonDataSchema()`.',
-                        $paths,
-                    );
-                } else {
-                    yield Finding::info("`{$class}::{$attribute}` is cast with `JsonDataCast` and holds references.", null, $paths);
+                if (count($undeclared) > 0) {
+                    yield $this->undeclared($class, $attribute, $undeclared, $declares);
                 }
             }
         }
@@ -114,7 +117,8 @@ class StoredReferencesCheck implements Check
     /**
      * The keys of the references stored in the JSON attributes of the site's models, each
      * with the models and attributes that hold them (`App\Models\Page::data`). The
-     * attributes that can't be read are left out.
+     * attributes that can't be read are left out, and so are the strings at the paths
+     * that an attribute cast with `JsonDataCast` doesn't declare.
      *
      * @return array<string, list<string>>
      */
@@ -123,9 +127,9 @@ class StoredReferencesCheck implements Check
         $keys = [];
         foreach ($site->models() as $class) {
             $model = new $class;
-            foreach (array_keys($this->jsonAttributes($model)) as $attribute) {
+            foreach ($this->jsonAttributes($model) as $attribute => $cast) {
                 try {
-                    $references = $this->references($model, $attribute, $site->limit);
+                    $references = $this->read($model, $attribute, $cast !== null, $site->limit)['declared'];
                 } catch (Throwable) {
                     continue;
                 }
@@ -348,20 +352,73 @@ class StoredReferencesCheck implements Check
     }
 
     /**
-     * The references of a JSON attribute in the model's rows, read as stored: by path,
-     * with a `*` for list indexes, then by key, their count and identifiers.
+     * The strings that look like references at paths that a column cast with `JsonDataCast`
+     * doesn't declare: the cast neither reads nor writes them, nor does
+     * `json-data:rewrite-references`, so they can be the data's own, such as the ids of
+     * another system in a document of an external format (#201).
      *
-     * @return array<string, array<string, array{count: int, identifiers: list<string>}>>
+     * @param  list<string>  $paths
      */
-    protected function references(Model $model, string $attribute, int $limit): array
+    protected function undeclared(string $class, string $attribute, array $paths, bool $declares): Finding
     {
-        $references = [];
-        foreach (self::storedValues($model, $attribute, $limit) as $value) {
-            $this->collect($value, '', $references);
-        }
-        ksort($references);
+        $message = $declares
+            ? "`{$class}::{$attribute}` holds strings that look like references at paths it doesn't declare, besides those it declares"
+            : "`{$class}::{$attribute}` is cast with `JsonDataCast` but declares no reference path, and holds strings that look like references";
 
-        return $references;
+        return Finding::info(
+            $message.': the cast neither reads nor writes them, and `json-data:rewrite-references` leaves them as they are.',
+            'Nothing to do if they are the data\'s own, such as the ids of another system. If they are references to the site\'s models, declare these paths, with their keys, in `getJsonDataRelations()` or `jsonDataSchema()`, then run the check again.',
+            $paths,
+        );
+    }
+
+    /**
+     * The references of a JSON attribute in the model's rows, read as stored: by path,
+     * with a `*` for list indexes, then by key, their count and identifiers. For an
+     * attribute cast with `JsonDataCast`, only those at the paths it declares for each
+     * row; the strings elsewhere are `undeclared`, as `path → key:// (count)`, and
+     * `declares` says whether it declares a path in any row.
+     *
+     * @return array{declared: array<string, array<string, array{count: int, identifiers: list<string>}>>, undeclared: list<string>, declares: bool}
+     */
+    protected function read(Model $model, string $attribute, bool $cast, int $limit): array
+    {
+        $declared = [];
+        $undeclared = [];
+        $declares = false;
+        foreach (self::storedValues($model, $attribute, $limit) as $value) {
+            $patterns = null;
+            if ($cast) {
+                $patterns = [];
+                foreach (JsonData::referencePaths($model, $attribute, $value) as $entry) {
+                    array_push($patterns, ...array_map(self::pathExpression(...), $entry['paths']));
+                }
+                $declares = $declares || count($patterns) > 0;
+            }
+            $this->collect($value, '', '', $patterns, $declared, $undeclared);
+        }
+        ksort($declared);
+        ksort($undeclared);
+
+        $paths = [];
+        foreach ($undeclared as $path => $keys) {
+            foreach ($keys as $key => $found) {
+                $paths[] = "{$attribute}.{$path} → {$key}:// ({$found['count']})";
+            }
+        }
+
+        return ['declared' => $declared, 'undeclared' => $paths, 'declares' => $declares];
+    }
+
+    /**
+     * The regular expression of a declared path pattern, as laravel-json-data matches it
+     * against the concrete paths of the data: `*` is one segment, `**` any number of them.
+     */
+    protected static function pathExpression(string $pattern): string
+    {
+        $quoted = preg_quote(str_replace(['**', '*'], ['__full_wildcard__', '__wildcard__'], $pattern), '/');
+
+        return '/^'.str_replace(['__full_wildcard__', '__wildcard__'], ['.*?', '[^\.]+'], $quoted).'$/';
     }
 
     /**
@@ -393,26 +450,53 @@ class StoredReferencesCheck implements Check
     }
 
     /**
+     * Collects the strings that look like references, by path with a `*` for list
+     * indexes: into `$declared` where the concrete path matches one of the patterns (or
+     * with no patterns, for a plain JSON cast), else into `$undeclared`.
+     *
      * @param  array<mixed>  $value
-     * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $references
+     * @param  list<string>|null  $patterns
+     * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $declared
+     * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $undeclared
      */
-    protected function collect(array $value, string $prefix, array &$references): void
+    protected function collect(array $value, string $prefix, string $concretePrefix, ?array $patterns, array &$declared, array &$undeclared): void
     {
         foreach ($value as $segment => $item) {
             $path = $prefix.(is_int($segment) ? '*' : $segment);
+            $concrete = $concretePrefix.$segment;
             if (is_array($item)) {
-                $this->collect($item, $path.'.', $references);
+                $this->collect($item, $path.'.', $concrete.'.', $patterns, $declared, $undeclared);
             } elseif (is_string($item) && preg_match('#^('.JsonData::KEY_PATTERN.')://(\S+)$#', $item, $match) === 1) {
                 if (in_array(strtolower($match[1]), JsonCodeCheck::URL_SCHEMES, true)) {
                     continue;
                 }
-                $found = $references[$path][$match[1]] ?? ['count' => 0, 'identifiers' => []];
-                $found['count']++;
-                if (count($found['identifiers']) < self::SAMPLE && ! in_array($match[2], $found['identifiers'], true)) {
-                    $found['identifiers'][] = $match[2];
+                $isDeclared = is_null($patterns);
+                foreach ($patterns ?? [] as $expression) {
+                    if (preg_match($expression, $concrete) === 1) {
+                        $isDeclared = true;
+
+                        break;
+                    }
                 }
-                $references[$path][$match[1]] = $found;
+                if ($isDeclared) {
+                    self::count($declared, $path, $match[1], $match[2]);
+                } else {
+                    self::count($undeclared, $path, $match[1], $match[2]);
+                }
             }
         }
+    }
+
+    /**
+     * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $references
+     */
+    private static function count(array &$references, string $path, string $key, string $identifier): void
+    {
+        $found = $references[$path][$key] ?? ['count' => 0, 'identifiers' => []];
+        $found['count']++;
+        if (count($found['identifiers']) < self::SAMPLE && ! in_array($identifier, $found['identifiers'], true)) {
+            $found['identifiers'][] = $identifier;
+        }
+        $references[$path][$key] = $found;
     }
 }
