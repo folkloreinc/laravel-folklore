@@ -15,6 +15,7 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 ### Fixed
 
 - The modules check the packages that their code uses ([#214](https://github.com/folkloreinc/laravel-folklore/issues/214)): the `medias` module checks `Folklore\Image\PendingImage`, of laravel-image 2, and `composer.json` conflicts with laravel-image below 2.0.0-alpha.1. The `pages` module no longer requires `folklore/laravel-locale`, which no class of it uses: without it, the pages migration and the slugs of pages take the site's locales (`site.locales`, then `json-data.locales`) instead of `locale.locales`. laravel-locale stays suggested, for the localized routes and the view composers.
+- `folklore:upgrade --check` reads the declared paths of a column from `folklore/laravel-json-data`, which resolves them against each stored value, instead of matching their patterns itself: with a release of `laravel-json-data` whose paths in a union carry a condition on the type (`blocks.*[type=text].image`), the references in blocks are still counted as declared, instead of being reported at undeclared paths.
 
 ## [2.0.0-alpha.19] - 2026-12-01
 
