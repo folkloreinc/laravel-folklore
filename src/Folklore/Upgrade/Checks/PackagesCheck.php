@@ -23,8 +23,27 @@ class PackagesCheck implements Check
         ['Folklore\\Composers\\', 'folklore/laravel-locale', 'the view composers, which read `locale.locales`'],
         ['Folklore\\Services\\Google\\Places', 'google/apiclient', 'Google Places'],
         ['Folklore\\Services\\Google\\Drive', 'parsecsv/php-parsecsv', 'the CSV export of Google Drive'],
+        ['Folklore\\Contracts\\Services\\Google\\Drive', 'parsecsv/php-parsecsv', 'the CSV export of Google Drive'],
         ['Folklore\\Services\\CustomerIo\\', 'guzzlehttp/guzzle', 'the Customer.io client'],
         ['Folklore\\Services\\Google\\', 'guzzlehttp/guzzle', 'the Google services'],
+    ];
+
+    /**
+     * The lines that call a feature without naming its class: [pattern, package, what].
+     *
+     * @var list<array{string, string, string}>
+     */
+    public const CALLS = [
+        ['/->loadCsvFromSheetUrl\s*\(/', 'parsecsv/php-parsecsv', 'the CSV export of Google Drive'],
+    ];
+
+    /**
+     * The versions of the packages that 2.0 suggests one of.
+     *
+     * @var array<string, string>
+     */
+    public const VERSIONS = [
+        'parsecsv/php-parsecsv' => '^1.3',
     ];
 
     public function title(): string
@@ -42,6 +61,7 @@ class PackagesCheck implements Check
 
         $required = $site->requiredPackages();
         $needed = [];
+        $locations = [];
         $used = ModuleUsage::of($site);
         foreach (ServiceProvider::MODULES as $module => $requirements) {
             if (! $site->moduleEnabled($module) && ! isset($used[$module])) {
@@ -53,8 +73,15 @@ class PackagesCheck implements Check
             }
         }
         foreach (self::FEATURES as [$class, $package, $what]) {
-            if (count($site->references($class)) > 0) {
+            foreach ($site->references($class) as $occurrence) {
                 $needed[$package][] = $what;
+                $locations[$package][] = $occurrence->location();
+            }
+        }
+        foreach (self::CALLS as [$pattern, $package, $what]) {
+            foreach ($site->matches($pattern) as $occurrence) {
+                $needed[$package][] = $what;
+                $locations[$package][] = $occurrence->location();
             }
         }
 
@@ -63,7 +90,8 @@ class PackagesCheck implements Check
                 $reasons = array_values(array_unique($reasons));
                 yield Finding::todo(
                     "The site doesn't require `{$package}`, which 1.1 required and 2.0 only suggests. It needs it for ".implode('; ', $reasons).'.',
-                    "composer require {$package}",
+                    'composer require '.$package.(isset(self::VERSIONS[$package]) ? ':'.self::VERSIONS[$package] : ''),
+                    array_values(array_unique($locations[$package] ?? [])),
                 );
             }
         }
