@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- The 1.x entities backed by a model, `Entities\Page`, `Entities\User` and the organisations' entities, return their model's entity key as their `id()` when the model implements `HasEntityKey`, as `ModelEntity` does, so that `findById($entity->id())` finds them: a site's page model that extends the module's with an entity key no longer fails to be found after it is created, nor to be created through the Panneau adapter. `to_id()` gives the key of such an entity's model, the value of a foreign key, so the params of `QueriesRelations` take these entities ([#212](https://github.com/folkloreinc/laravel-folklore/issues/212), [decisions/0015](docs/decisions/0015-entity-key.md)). Nothing changes for a model that doesn't implement `HasEntityKey`.
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
