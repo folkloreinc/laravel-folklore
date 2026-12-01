@@ -9,7 +9,9 @@ use Panneau\Panels\Panels;
 
 /**
  * The panneau module reads the locales of the current panel, which a panel other than the
- * default one may replace, not `panneau.locales` (#219).
+ * default one may replace, not `panneau.locales` (#219). Panels are in laravel-panneau since
+ * 5.0.0-alpha.33: on an older release, the module reads `panneau.locales`, and the assertions
+ * in another panel are skipped.
  */
 class PanelLocalesTest extends PanneauTestCase
 {
@@ -25,6 +27,10 @@ class PanelLocalesTest extends PanneauTestCase
      */
     private function inStats(\Closure $callback): mixed
     {
+        if (! class_exists(Panels::class)) {
+            $this->markTestSkipped('Panels are in laravel-panneau since 5.0.0-alpha.33.');
+        }
+
         return $this->app->make(Panels::class)->using('stats', fn () => $callback());
     }
 
