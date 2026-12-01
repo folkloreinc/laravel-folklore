@@ -19,6 +19,11 @@ class Users extends Entities implements UsersContract
 {
     protected $userProvider;
 
+    /**
+     * Whether the provider is retrieving a user for the guard (`whileRetrievingAuthUser()`).
+     */
+    private bool $retrievingAuthUser = false;
+
     public function __construct(Hasher $hasher)
     {
         $this->userProvider = new EloquentUserProvider($hasher, get_class($this->newModel()));
@@ -100,7 +105,7 @@ class Users extends Entities implements UsersContract
      */
     public function retrieveById($identifier)
     {
-        return to_entity($this->findModelByAuthIdentifier($identifier));
+        return to_entity($this->whileRetrievingAuthUser(fn () => $this->findModelByAuthIdentifier($identifier)));
     }
 
     /**
@@ -113,7 +118,7 @@ class Users extends Entities implements UsersContract
      */
     public function retrieveByToken($identifier, #[\SensitiveParameter] $token)
     {
-        $model = $this->findModelByAuthIdentifier($identifier);
+        $model = $this->whileRetrievingAuthUser(fn () => $this->findModelByAuthIdentifier($identifier));
         $rememberToken = $model instanceof Authenticatable ? $model->getRememberToken() : null;
         if (! is_string($rememberToken) || $rememberToken === '') {
             return null;
@@ -131,8 +136,31 @@ class Users extends Entities implements UsersContract
     {
         $model = $this->newModel();
         $name = $model instanceof Authenticatable ? $model->getAuthIdentifierName() : $model->getKeyName();
+        $query = $this->newQueryInContext();
 
-        return $this->newQueryInContext()->where($name, $identifier)->first();
+        return $query->where($query->qualifyColumn($name), $identifier)->first();
+    }
+
+    /**
+     * Retrieves a user for the guard. A query context resolver may read the authenticated
+     * user, `Auth::user()`, which calls the provider again while the guard retrieves the
+     * user: that call finds no user, so the resolver gets none and gives its context
+     * without one.
+     *
+     * @param  Closure(): ?Model  $retrieve
+     */
+    protected function whileRetrievingAuthUser(Closure $retrieve): ?Model
+    {
+        if ($this->retrievingAuthUser) {
+            return null;
+        }
+
+        $this->retrievingAuthUser = true;
+        try {
+            return $retrieve();
+        } finally {
+            $this->retrievingAuthUser = false;
+        }
     }
 
     /**
@@ -170,18 +198,20 @@ class Users extends Entities implements UsersContract
             return null;
         }
 
-        $query = $this->newQueryInContext();
-        foreach ($credentials as $key => $value) {
-            if (is_array($value) || $value instanceof Arrayable) {
-                $query->whereIn((string) $key, $value);
-            } elseif ($value instanceof Closure) {
-                $value($query);
-            } else {
-                $query->where((string) $key, $value);
+        return to_entity($this->whileRetrievingAuthUser(function () use ($credentials) {
+            $query = $this->newQueryInContext();
+            foreach ($credentials as $key => $value) {
+                if (is_array($value) || $value instanceof Arrayable) {
+                    $query->whereIn($query->qualifyColumn((string) $key), $value);
+                } elseif ($value instanceof Closure) {
+                    $value($query);
+                } else {
+                    $query->where($query->qualifyColumn((string) $key), $value);
+                }
             }
-        }
 
-        return to_entity($query->first());
+            return $query->first();
+        }));
     }
 
     /**
