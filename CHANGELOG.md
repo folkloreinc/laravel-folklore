@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- The base repository qualifies the column of the entity key with the model's table in `findById()`, `update()`, `destroy()`, `valueById()` and the `ids` and `except` of `queryEntities()`, so a repository whose `buildQueryFromParams()` joins a table with the same column, such as `id`, no longer fails with an ambiguous column ([#215](https://github.com/folkloreinc/laravel-folklore/issues/215)).
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
