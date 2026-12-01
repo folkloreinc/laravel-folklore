@@ -19,7 +19,7 @@ Design of `laravel-folklore` 2.0. Each choice is recorded in [decisions/](decisi
 | Media storage, ingest, renditions, `media://` references, usage graph | `laravel-mediatheque` 2. This package's medias module adapts it to entities and JSON data |
 | Image presets and URLs | `laravel-image` 2, through the medias module |
 | Admin UI and its protocol | Panneau 5. This package ships a plugin: a repository adapter and page fields |
-| Locales and localized routes | `laravel-locale`, used by the pages module |
+| Locales and localized routes | `laravel-locale`. The pages module reads its `locale.locales` when it is installed, and the site's locales (`site.locales`) otherwise |
 | Tenancy, users' roles, policies | The application. The package passes a query context and calls handlers the application configures |
 
 ## Overview
@@ -33,7 +33,7 @@ folklore/laravel-folklore
 │   └── Eloquent: the 1.x JSON API on laravel-json-data (cast subclass with macros, 1.x declarations, aliases)
 └── Modules (opt-in, in config/site.php)
     ├── medias      → laravel-mediatheque 2, laravel-image 2
-    ├── pages       → laravel-locale, eloquent-sluggable
+    ├── pages       → laravel-mediatheque 2, eloquent-sluggable
     ├── auth        → laravel/fortify
     ├── panneau     → laravel-panneau 5
     └── services    → Customer.io, Google, PubNub, response macros, composers, commands
@@ -66,9 +66,9 @@ Modules are turned on in `config/site.php`, which 1.x already uses (`site.medias
   | Module | Needs |
   |---|---|
   | `medias` | `folklore/laravel-mediatheque` 2, `folklore/laravel-image` 2 |
-  | `pages` | `folklore/laravel-mediatheque` 2 (its models use `HasMedias`), `cviebrock/eloquent-sluggable`, `folklore/laravel-locale` |
+  | `pages` | `folklore/laravel-mediatheque` 2 (its models use `HasMedias`), `cviebrock/eloquent-sluggable` |
   | `auth` | `laravel/fortify` |
-  | `panneau` | `folklore/laravel-panneau` 5 (5.0.0-alpha.5 or later) |
+  | `panneau` | `folklore/laravel-panneau` 5 (5.0.0-alpha.31 or later) |
   | `pubnub` | `pubnub/pubnub` |
 
   Google Places still needs `google/apiclient` when it is used, until it moves to Laravel's HTTP client.
@@ -388,10 +388,11 @@ The module namespaces are named with the contracts. 1.x classes that move into a
 |---|---|---|
 | `illuminate/console`, `contracts`, `database`, `pagination`, `support` `^12.69\|^13.30` | Required | Required |
 | `folklore/laravel-json-data` ([decisions/0021](decisions/0021-json-data-package.md)) | `^1.0`, required | `^1.0.0-alpha.10` (for the edits of the images of blocks), required since 2.0.0-alpha.4. A site requires it too (`^1.0@alpha`) until it has a stable release |
-| `folklore/laravel-mediatheque`, `folklore/laravel-image` | `^2.0`, suggested (medias module) | Suggested: `laravel-mediatheque ^2.0.0-alpha.10`, `laravel-image ^2.0.0-alpha.1`. `laravel-mediatheque` below 2.0.0-alpha.10 conflicts, for its canonical `MediaResource` (below alpha 7 since alpha 2) |
-| `folklore/laravel-locale ^8.1`, `cviebrock/eloquent-sluggable` | Suggested (pages module) | Same |
+| `folklore/laravel-mediatheque`, `folklore/laravel-image` | `^2.0`, suggested (medias module) | Suggested: `laravel-mediatheque ^2.0.0-alpha.10`, `laravel-image ^2.0.0-alpha.1`. `laravel-mediatheque` below 2.0.0-alpha.10 conflicts, for its canonical `MediaResource` (below alpha 7 since alpha 2), and `laravel-image` below 2.0.0-alpha.1 |
+| `cviebrock/eloquent-sluggable` | Suggested (pages module) | Same |
+| `folklore/laravel-locale ^8.1` | Suggested (localized routes, view composers) | Same |
 | `laravel/fortify` | Suggested (auth module) | Same |
-| `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.5`, which has `ChecksSlugs` and the media fields with libraries. Its pre-releases below 5.0.0-alpha.5 conflict; 1.x doesn't, though the Panneau 1.x fields are removed |
+| `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.31`, which has `PreloadsFields` (since alpha.27) and keeps the order of blocks on save. Its pre-releases below 5.0.0-alpha.31 conflict, and CI runs the tests on 5.0.0-alpha.31; 1.x doesn't conflict, though the Panneau 1.x fields are removed |
 | `guzzlehttp/guzzle`, `parsecsv/php-parsecsv`, `pubnub/pubnub` | Suggested (services) | Same |
 | `google/apiclient` | Removed | Suggested, for Places until it moves to Laravel's HTTP client |
 

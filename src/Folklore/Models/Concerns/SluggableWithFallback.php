@@ -2,6 +2,9 @@
 
 namespace Folklore\Models\Concerns;
 
+use Folklore\JsonData\Contracts\LocaleResolver;
+use Illuminate\Container\Container;
+
 trait SluggableWithFallback
 {
     public function getSluggablesWithFallback(
@@ -18,7 +21,11 @@ trait SluggableWithFallback
             $options
         );
 
+        // laravel-locale's locales, or else the site's (`site.locales`, then `json-data.locales`)
         $locales = config('locale.locales');
+        $locales = is_array($locales)
+            ? array_values(array_filter($locales, 'is_string'))
+            : Container::getInstance()->make(LocaleResolver::class)->locales();
         $fallbackLocale = config('app.fallback_locale');
         $slugs = [];
 

@@ -8,6 +8,14 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The `panneau` module needs `folklore/laravel-panneau` 5.0.0-alpha.31 or later: `composer.json` conflicts with the pre-releases below it, instead of below alpha.16, and the module checks `Panneau\Contracts\Repositories\PreloadsFields`, which laravel-panneau has since 5.0.0-alpha.27 and the adapter implements since 2.0.0-alpha.19 ([#214](https://github.com/folkloreinc/laravel-folklore/issues/214)). From alpha.16 to alpha.26, the module failed with an interface not found when the adapter loaded, and below alpha.31 Panneau moved a block whose repeater starts with a media after the others on save. Run `composer require folklore/laravel-panneau:^5.0.0-alpha.31`.
+
+### Fixed
+
+- The modules check the packages that their code uses ([#214](https://github.com/folkloreinc/laravel-folklore/issues/214)): the `medias` module checks `Folklore\Image\PendingImage`, of laravel-image 2, and `composer.json` conflicts with laravel-image below 2.0.0-alpha.1. The `pages` module no longer requires `folklore/laravel-locale`, which no class of it uses: without it, the pages migration and the slugs of pages take the site's locales (`site.locales`, then `json-data.locales`) instead of `locale.locales`. laravel-locale stays suggested, for the localized routes and the view composers.
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
