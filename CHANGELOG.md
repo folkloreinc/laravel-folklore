@@ -11,6 +11,7 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 ### Fixed
 
 - The `panneau` module reads the locales of the current panel, which a panel of `panneau.panels` may replace, instead of the global `panneau.locales`: the localized values of the standard resources (`EditsFields::localized()`) and the slugs of `PageSlug` are in the locales that the form shows. `Folklore\Panneau\AdminLocales::current()` gives them, through laravel-panneau's `Panels::config('locales')`, or `panneau.locales` with a laravel-panneau that has no panels (below 5.0.0-alpha.33) ([#219](https://github.com/folkloreinc/laravel-folklore/issues/219)). The [architecture](docs/architecture.md#panneau-5-plugin) says where a site sets its locales, and what happens when the admin's and the site's differ.
+- `folklore:upgrade --check` reads the declared paths of a column from `folklore/laravel-json-data`, which resolves them against each stored value, instead of matching their patterns itself: with a release of `laravel-json-data` whose paths in a union carry a condition on the type (`blocks.*[type=text].image`), the references in blocks are still counted as declared, instead of being reported at undeclared paths.
 
 ## [2.0.0-alpha.19] - 2026-12-01
 
