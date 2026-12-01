@@ -5,6 +5,7 @@ namespace Folklore\Panneau\Fields;
 use Folklore\Contracts\Entities\Page as PageContract;
 use Folklore\Contracts\Repositories\Pages as PagesRepository;
 use Folklore\Pages\PageRoutes;
+use Folklore\Panneau\AdminLocales;
 use Panneau\Fields\Slug;
 
 // Without Panneau 5, as while a site upgrades from 1.1 with laravel-panneau 1.x, this class
@@ -64,7 +65,7 @@ class PageSlug extends Slug
     }
 
     /**
-     * The slugs of an item with a `slug($locale)` method, such as a page, in Panneau's locales.
+     * The slugs of an item with a `slug($locale)` method, such as a page, in the locales of the current panel.
      */
     public function resolve(object $item): mixed
     {
@@ -126,11 +127,7 @@ class PageSlug extends Slug
      */
     private static function locales(): array
     {
-        $locales = config('panneau.locales');
-
-        $locales = is_array($locales) ? array_values(array_filter($locales, is_string(...))) : [];
-
-        return count($locales) > 0 ? $locales : [app()->getLocale()];
+        return AdminLocales::current();
     }
 
     private static function idOf(mixed $value): ?string

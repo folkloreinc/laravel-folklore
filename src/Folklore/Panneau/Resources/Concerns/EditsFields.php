@@ -3,7 +3,7 @@
 namespace Folklore\Panneau\Resources\Concerns;
 
 use Closure;
-use Illuminate\Container\Container;
+use Folklore\Panneau\AdminLocales;
 use LogicException;
 use Panneau\Fields\Field;
 
@@ -75,7 +75,7 @@ trait EditsFields
 
     /**
      * Reads a localized value from an item, for a field's `resolveUsing()`: the closure's value
-     * in each locale of the admin (`panneau.locales`, or the app's locale).
+     * in each locale of the admin: the current panel's, or the app's locale.
      *
      * @param  Closure(object, string): mixed  $value
      * @return Closure(object): array<string, mixed>
@@ -93,18 +93,13 @@ trait EditsFields
     }
 
     /**
-     * The locales of the admin: `panneau.locales`, or the app's locale.
+     * The locales of the admin: the current panel's (`AdminLocales`), or the app's locale.
      *
      * @return list<string>
      */
     protected static function adminLocales(): array
     {
-        $config = Container::getInstance()->make('config');
-        $locales = $config->get('panneau.locales');
-        $locales = is_array($locales) ? array_values(array_filter($locales, fn (mixed $locale): bool => is_string($locale) && $locale !== '')) : [];
-        $locale = $config->get('app.locale');
-
-        return count($locales) > 0 ? $locales : [is_string($locale) ? $locale : 'en'];
+        return AdminLocales::current();
     }
 
     /**

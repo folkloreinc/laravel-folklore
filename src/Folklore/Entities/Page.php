@@ -6,6 +6,7 @@ use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\Image as ImageContract;
 use Folklore\Contracts\Entities\Page as PageContract;
 use Folklore\Contracts\Entities\PageMetadata as PageMetadataContract;
+use Folklore\Entities\Concerns\IdentifiedByEntityKey;
 use Folklore\Models\Page as PageModel;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Pages\PageRoutes;
@@ -15,6 +16,8 @@ use Illuminate\Support\Collection;
 
 class Page implements HasModel, PageContract
 {
+    use IdentifiedByEntityKey;
+
     protected $model;
 
     protected $data;
@@ -27,7 +30,7 @@ class Page implements HasModel, PageContract
 
     public function id(): string
     {
-        return $this->model->id;
+        return static::entityKeyOf($this->getModel());
     }
 
     public function handle(): ?string

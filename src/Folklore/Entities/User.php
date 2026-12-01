@@ -4,6 +4,7 @@ namespace Folklore\Entities;
 
 use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\User as UserContract;
+use Folklore\Entities\Concerns\IdentifiedByEntityKey;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,6 +12,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 class User implements HasModel, UserContract
 {
+    use IdentifiedByEntityKey;
+
     // Fortify only challenges users whose class uses this trait. Its methods
     // are overridden below to delegate to the model.
     use TwoFactorAuthenticatable;
@@ -37,7 +40,7 @@ class User implements HasModel, UserContract
 
     public function id(): string
     {
-        return $this->model->id;
+        return static::entityKeyOf($this->getModel());
     }
 
     public function name(): ?string

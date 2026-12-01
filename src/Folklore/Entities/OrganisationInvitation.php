@@ -6,11 +6,14 @@ use Carbon\Carbon;
 use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\Organisation as OrganisationContract;
 use Folklore\Contracts\Entities\OrganisationInvitation as OrganisationInvitationContract;
+use Folklore\Entities\Concerns\IdentifiedByEntityKey;
 use Folklore\Models\OrganisationInvitation as OrganisationInvitationModel;
 use Illuminate\Database\Eloquent\Model;
 
 class OrganisationInvitation implements HasModel, OrganisationInvitationContract
 {
+    use IdentifiedByEntityKey;
+
     protected $model;
 
     protected $user;
@@ -27,7 +30,7 @@ class OrganisationInvitation implements HasModel, OrganisationInvitationContract
 
     public function id(): string
     {
-        return $this->model->id;
+        return static::entityKeyOf($this->getModel());
     }
 
     public function token(): string
