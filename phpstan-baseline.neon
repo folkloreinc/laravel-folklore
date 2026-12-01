@@ -2923,18 +2923,6 @@ parameters:
 			path: src/Folklore/Models/Page.php
 
 		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 3
-			path: src/Folklore/Models/Page.php
-
-		-
-			message: '#^Binary operation "\." between ''slug_'' and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 2
-			path: src/Folklore/Models/Page.php
-
-		-
 			message: '#^Method Folklore\\Models\\Page\:\:children\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -3001,27 +2989,9 @@ parameters:
 			path: src/Folklore/Models/Page.php
 
 		-
-			message: '#^Parameter \#1 \$array of function array_diff expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Folklore/Models/Page.php
-
-		-
 			message: '#^Parameter \#1 \$format of function sprintf expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 6
-			path: src/Folklore/Models/Page.php
-
-		-
-			message: '#^Parameter \#1 \$items of method Illuminate\\Support\\Collection\<int,mixed\>\:\:merge\(\) expects Illuminate\\Contracts\\Support\\Arrayable\<int, mixed\>\|iterable\<int, mixed\>, array\<mixed, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Folklore/Models/Page.php
-
-		-
-			message: '#^Parameter \#2 \$arrays of function array_diff expects an array of values castable to string, array\<int, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
 			path: src/Folklore/Models/Page.php
 
 		-
@@ -3039,7 +3009,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \.\.\.\$values of function sprintf expects bool\|float\|int\|string\|null, mixed given\.$#'
 			identifier: argument.type
-			count: 6
+			count: 1
 			path: src/Folklore/Models/Page.php
 
 		-
@@ -9053,12 +9023,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: src/Folklore/Support/helpers.php
-
-		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: src/migrations/2021_01_01_000000_create_pages_table.php
 
 		-
 			message: '#^Binary operation "\." between ''slug_'' and mixed results in an error\.$#'
