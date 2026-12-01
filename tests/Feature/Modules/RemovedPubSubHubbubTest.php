@@ -20,6 +20,11 @@ use SplFileInfo;
 #[Group('core')]
 class RemovedPubSubHubbubTest extends TestCase
 {
+    protected function modules(): array
+    {
+        return [];
+    }
+
     /**
      * As a 1.x site that used the module: it is on, and its config is set.
      *
