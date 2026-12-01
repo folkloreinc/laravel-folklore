@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- The `panneau` module reads the locales of the current panel, which a panel of `panneau.panels` may replace, instead of the global `panneau.locales`: the localized values of the standard resources (`EditsFields::localized()`) and the slugs of `PageSlug` are in the locales that the form shows. `Folklore\Panneau\AdminLocales::current()` gives them, through laravel-panneau's `Panels::config('locales')`, or `panneau.locales` with a laravel-panneau that has no panels (below 5.0.0-alpha.33) ([#219](https://github.com/folkloreinc/laravel-folklore/issues/219)). The [architecture](docs/architecture.md#panneau-5-plugin) says where a site sets its locales, and what happens when the admin's and the site's differ.
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
