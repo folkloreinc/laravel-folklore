@@ -414,6 +414,8 @@ class PageFieldsApiTest extends PanneauTestCase
 
     public function test_the_related_items_of_the_blocks_of_a_list_are_found_once_for_every_row()
     {
+        // The thumbnails' signed URLs expire from now: the list and the item compare in one second
+        $this->freezeSecond();
         $sections = array_map(fn (int $index): string => $this->page(['title' => ['fr' => 'Rubrique '.$index], 'type' => 'section']), range(1, 4));
         $images = array_map(fn (int $index): Media => $this->image('Image '.$index), range(1, 4));
         // Relations and images at the top and in the nested blocks of a stack
