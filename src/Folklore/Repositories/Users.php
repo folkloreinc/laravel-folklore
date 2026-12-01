@@ -2,6 +2,7 @@
 
 namespace Folklore\Repositories;
 
+use Closure;
 use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\User as UserContract;
 use Folklore\Contracts\Repositories\Users as UsersContract;
@@ -9,6 +10,7 @@ use Folklore\Models\User as UserModel;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
@@ -34,7 +36,7 @@ class Users extends Entities implements UsersContract
 
     public function findByEmail(string $email): ?UserContract
     {
-        $model = $this->whereLikeLiteral($this->newQuery(), 'email', $email)->first();
+        $model = $this->whereLikeLiteral($this->newQueryInContext(), 'email', $email)->first();
 
         return to_entity($model);
     }
@@ -90,30 +92,47 @@ class Users extends Entities implements UsersContract
     }
 
     /**
-     * Retrieve a user by their unique identifier.
+     * Retrieve a user by their unique identifier, within the repository's query context, as
+     * its finds (docs/decisions/0017).
      *
      * @param  mixed  $identifier
      * @return Authenticatable|null
      */
     public function retrieveById($identifier)
     {
-        $model = $this->userProvider->retrieveById($identifier);
-
-        return to_entity($model);
+        return to_entity($this->findModelByAuthIdentifier($identifier));
     }
 
     /**
-     * Retrieve a user by their unique identifier and "remember me" token.
+     * Retrieve a user by their unique identifier and "remember me" token, within the
+     * repository's query context.
      *
      * @param  mixed  $identifier
      * @param  string  $token
      * @return Authenticatable|null
      */
-    public function retrieveByToken($identifier, $token)
+    public function retrieveByToken($identifier, #[\SensitiveParameter] $token)
     {
-        $model = $this->userProvider->retrieveByToken($identifier, $token);
+        $model = $this->findModelByAuthIdentifier($identifier);
+        $rememberToken = $model instanceof Authenticatable ? $model->getRememberToken() : null;
+        if (! is_string($rememberToken) || $rememberToken === '') {
+            return null;
+        }
 
-        return to_entity($model);
+        return hash_equals($rememberToken, $token) ? to_entity($model) : null;
+    }
+
+    /**
+     * The model whose auth identifier is `$identifier`, within the repository's query context.
+     *
+     * @param  mixed  $identifier
+     */
+    protected function findModelByAuthIdentifier($identifier): ?Model
+    {
+        $model = $this->newModel();
+        $name = $model instanceof Authenticatable ? $model->getAuthIdentifierName() : $model->getKeyName();
+
+        return $this->newQueryInContext()->where($name, $identifier)->first();
     }
 
     /**
@@ -133,15 +152,36 @@ class Users extends Entities implements UsersContract
     }
 
     /**
-     * Retrieve a user by the given credentials.
+     * Retrieve a user by the given credentials, within the repository's query context. As
+     * Laravel's Eloquent provider, every credential but the password is a condition: an array
+     * one is a `whereIn`, a closure receives the query.
      *
+     * @param  array<string, mixed>  $credentials
      * @return Authenticatable|null
      */
-    public function retrieveByCredentials(array $credentials)
+    public function retrieveByCredentials(#[\SensitiveParameter] array $credentials)
     {
-        $model = $this->userProvider->retrieveByCredentials($credentials);
+        $credentials = array_filter(
+            $credentials,
+            fn ($key) => ! str_contains((string) $key, 'password'),
+            ARRAY_FILTER_USE_KEY
+        );
+        if (count($credentials) === 0) {
+            return null;
+        }
 
-        return to_entity($model);
+        $query = $this->newQueryInContext();
+        foreach ($credentials as $key => $value) {
+            if (is_array($value) || $value instanceof Arrayable) {
+                $query->whereIn((string) $key, $value);
+            } elseif ($value instanceof Closure) {
+                $value($query);
+            } else {
+                $query->where((string) $key, $value);
+            }
+        }
+
+        return to_entity($query->first());
     }
 
     /**

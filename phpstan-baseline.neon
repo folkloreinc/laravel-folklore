@@ -4813,24 +4813,6 @@ parameters:
 			path: src/Folklore/Repositories/Users.php
 
 		-
-			message: '#^Cannot call method retrieveByCredentials\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Folklore/Repositories/Users.php
-
-		-
-			message: '#^Cannot call method retrieveById\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Folklore/Repositories/Users.php
-
-		-
-			message: '#^Cannot call method retrieveByToken\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Folklore/Repositories/Users.php
-
-		-
 			message: '#^Cannot call method updateRememberToken\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -4886,12 +4868,6 @@ parameters:
 
 		-
 			message: '#^Method Folklore\\Repositories\\Users\:\:rehashPasswordIfRequired\(\) has parameter \$credentials with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Folklore/Repositories/Users.php
-
-		-
-			message: '#^Method Folklore\\Repositories\\Users\:\:retrieveByCredentials\(\) has parameter \$credentials with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Folklore/Repositories/Users.php

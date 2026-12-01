@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- The `repository` auth provider resolves users within the users repository's query context, as its finds do ([decisions/0017](docs/decisions/0017-finds-apply-the-query-context.md)): `retrieveById()`, `retrieveByToken()` and `retrieveByCredentials()` apply the default resolver's context (`QueryContextResolver`) and the global query (`withGlobalQuery()`), and so does `findByEmail()`. With a tenant resolver, a session, a remember-me cookie or a login only finds the users of the current tenant. A site without a resolver or a global query on its users repository sees no change. `retrieveByCredentials()` keeps the rules of Laravel's Eloquent provider: every credential but the password is a condition, an array one a `whereIn`, a closure receives the query.
+
 ## [2.0.0-alpha.19] - 2026-12-01
 
 The duplicate of Panneau 5 and the search through Laravel Scout on Folklore repositories, both opt-in, the blocks of a list loaded in a few queries, and fixes to `folklore:upgrade --check`, the ids of nested blocks and the reference commands of a site that extends the pages module's models. No breaking change since alpha.18.
