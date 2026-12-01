@@ -7,6 +7,10 @@ use Folklore\Contracts\Services\CustomerIo\Customer;
 use Folklore\Eloquent\JsonData;
 use Folklore\Models\Media;
 use Folklore\ServiceProvider;
+use Folklore\Tests\Feature\Pages\Fixtures\QuoteBlock;
+use Folklore\Tests\Feature\Pages\Fixtures\StackBlock;
+use Folklore\Tests\Feature\Pages\Fixtures\TextBlock;
+use Folklore\Tests\Feature\Upgrade\Fixtures\BlocksArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\BrokenModel;
 use Folklore\Tests\Feature\Upgrade\Fixtures\CastArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\DocumentArticle;
@@ -706,6 +710,47 @@ class UpgradeCheckTest extends TestCase
         $this->assertSame(['data.cover → media:// (1)'], $undeclared->locations);
         $this->assertStringContainsString('declare these paths', (string) $undeclared->fix);
         $this->assertNull($this->finding($findings, '`media://` identifiers', required: false));
+    }
+
+    public function test_references_in_the_blocks_of_a_union_are_declared()
+    {
+        config()->set('site.blocks.types', ['text' => TextBlock::class, 'quote' => QuoteBlock::class, 'stack' => StackBlock::class]);
+        config()->set('site.blocks.depth', 2);
+        config()->set('site.medias.reference_key', 'media');
+        $this->migrateMediatheque();
+        $media = new Media;
+        $media->forceFill(['type' => 'image', 'name' => 'One', 'status' => 'ready', 'visibility' => 'public'])->save();
+        $reference = 'media://'.$media->uid;
+        Schema::create('upgrade_blocks_articles', function (Blueprint $table) {
+            $table->id();
+            $table->json('data')->nullable();
+        });
+        DB::table('upgrade_blocks_articles')->insert(['data' => json_encode([
+            'cover' => $reference,
+            'blocks' => [
+                ['id' => 'one', 'type' => 'text', 'body' => 'First', 'image' => $reference],
+                ['id' => 'two', 'type' => 'quote', 'quote' => 'Second', 'image' => $reference],
+                ['id' => 'three', 'type' => 'stack', 'blocks' => [
+                    ['id' => 'four', 'type' => 'quote', 'image' => $reference],
+                    ['id' => 'five', 'type' => 'text', 'image' => $reference],
+                ]],
+            ],
+        ])]);
+
+        $findings = $this->check(new StoredReferencesCheck, [BlocksArticle::class]);
+
+        $this->assertSame([
+            'data.blocks.*.blocks.*.image → media:// (2)',
+            'data.blocks.*.image → media:// (2)',
+            'data.cover → media:// (1)',
+        ], $this->finding($findings, BlocksArticle::class.'::data` is cast with `JsonDataCast` and holds references')->locations);
+        $this->assertNull($this->finding($findings, 'at paths it doesn\'t declare', required: false));
+        $this->assertNull($this->finding($findings, 'declares no reference path', required: false));
+        $this->assertSame([], array_values(array_filter($findings, fn (Finding $finding) => $finding->severity !== Severity::Info)));
+        $this->assertSame(
+            ['media' => [BlocksArticle::class.'::data']],
+            (new StoredReferencesCheck)->keys(new Site(self::SITE, $this->app['config'], $this->app['db'], Site::PATHS, [BlocksArticle::class])),
+        );
     }
 
     public function test_stored_references_are_read_by_key_in_chunks_up_to_the_limit()

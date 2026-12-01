@@ -11,6 +11,7 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 ### Fixed
 
 - The 1.x entities backed by a model, `Entities\Page`, `Entities\User` and the organisations' entities, return their model's entity key as their `id()` when the model implements `HasEntityKey`, as `ModelEntity` does, so that `findById($entity->id())` finds them: a site's page model that extends the module's with an entity key no longer fails to be found after it is created, nor to be created through the Panneau adapter. `to_id()` gives the key of such an entity's model, the value of a foreign key, so the params of `QueriesRelations` take these entities ([#212](https://github.com/folkloreinc/laravel-folklore/issues/212), [decisions/0015](docs/decisions/0015-entity-key.md)). Nothing changes for a model that doesn't implement `HasEntityKey`.
+- `folklore:upgrade --check` reads the declared paths of a column from `folklore/laravel-json-data`, which resolves them against each stored value, instead of matching their patterns itself: with a release of `laravel-json-data` whose paths in a union carry a condition on the type (`blocks.*[type=text].image`), the references in blocks are still counted as declared, instead of being reported at undeclared paths.
 
 ## [2.0.0-alpha.19] - 2026-12-01
 
