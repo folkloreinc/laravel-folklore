@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Added
+
+- The typed query (`queryEntities()`) searches through Laravel Scout when a repository sets `protected $searchesWithScout = true;` and its model uses `Searchable` ([#190](https://github.com/folkloreinc/laravel-folklore/issues/190)): the search takes the keys of the engine's hits (`searchKeys()`, within `$searchKeysLimit`, 1000 by default), and the other params, the `ids`, the exclusions, the sorts and the pagination apply in the database to those keys, with an exact total. Without a sort, the entities keep the engine's order of relevance. Such a repository can now implement `SearchesEntities`, so that its Panneau 5 resource has a search. A repository can override `searchKeys()` to search otherwise. `get()` and the repositories that don't opt in don't change, and `laravel/scout` stays optional.
+
 ### Changed
 
 - `config/site.php` documents every key in its own comment block, with the `Modules` block before `modules`, and gains the keys that the package read without listing them: `medias.references.accept` (`null`), `medias.references.other_key` (`true`) and `medias.download.allowed_hosts` (`null`), with their defaults, and `medias.download.max_size`, in a comment, since a value would replace the medias repository's `$downloadMaxSize` (1 GB) ([#116](https://github.com/folkloreinc/laravel-folklore/issues/116)). Nothing changes for a site: the defaults are those of the code. A site that publishes its config can copy them.

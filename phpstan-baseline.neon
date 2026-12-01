@@ -3667,12 +3667,6 @@ parameters:
 			path: src/Folklore/Repositories/Entities.php
 
 		-
-			message: '#^Call to method paginate\(\) on an unknown class Laravel\\Scout\\Builder\.$#'
-			identifier: class.notFound
-			count: 2
-			path: src/Folklore/Repositories/Entities.php
-
-		-
 			message: '#^Cannot access offset ''identifier'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -3820,12 +3814,6 @@ parameters:
 			message: '#^Cannot call method whereRaw\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
-			path: src/Folklore/Repositories/Entities.php
-
-		-
-			message: '#^Class Laravel\\Scout\\Builder not found\.$#'
-			identifier: class.notFound
-			count: 2
 			path: src/Folklore/Repositories/Entities.php
 
 		-

@@ -98,7 +98,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer remove --dev folklore/laravel-mediatheque folklore/laravel-image folklore/laravel-locale folklore/laravel-panneau cviebrock/eloquent-sluggable google/apiclient guzzlehttp/guzzle laravel/fortify parsecsv/php-parsecsv --no-interaction --no-update
+          composer remove --dev folklore/laravel-mediatheque folklore/laravel-image folklore/laravel-locale folklore/laravel-panneau cviebrock/eloquent-sluggable google/apiclient guzzlehttp/guzzle laravel/fortify parsecsv/php-parsecsv laravel/scout --no-interaction --no-update
           composer require --dev "laravel/framework:13.*" "orchestra/testbench:11.*" --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 
