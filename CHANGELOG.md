@@ -10,6 +10,8 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ### Fixed
 
+- The base repository qualifies the column of the entity key with the model's table in `findById()`, `update()`, `destroy()`, `valueById()` and the `ids` and `except` of `queryEntities()`, so a repository whose `buildQueryFromParams()` joins a table with the same column, such as `id`, no longer fails with an ambiguous column ([#215](https://github.com/folkloreinc/laravel-folklore/issues/215)).
+- `folklore:upgrade --check` reads the declared paths of a column from `folklore/laravel-json-data`, which resolves them against each stored value, instead of matching their patterns itself: with a release of `laravel-json-data` whose paths in a union carry a condition on the type (`blocks.*[type=text].image`), the references in blocks are still counted as declared, instead of being reported at undeclared paths.
 
 ## [2.0.0-alpha.19] - 2026-12-01
 
