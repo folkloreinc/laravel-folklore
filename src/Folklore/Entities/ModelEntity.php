@@ -3,8 +3,8 @@
 namespace Folklore\Entities;
 
 use Folklore\Contracts\Entities\Entity;
-use Folklore\Contracts\Entities\HasEntityKey;
 use Folklore\Contracts\Entities\HasModel;
+use Folklore\Entities\Concerns\IdentifiedByEntityKey;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class ModelEntity implements Entity, HasModel
 {
+    use IdentifiedByEntityKey;
+
     /**
      * @param  TModel  $model
      */
@@ -30,9 +32,7 @@ abstract class ModelEntity implements Entity, HasModel
      */
     public function id(): string
     {
-        $id = $this->model instanceof HasEntityKey ? $this->model->getEntityKey() : $this->model->getKey();
-
-        return is_scalar($id) ? (string) $id : '';
+        return static::entityKeyOf($this->model);
     }
 
     /**

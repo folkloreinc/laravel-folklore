@@ -4,12 +4,15 @@ namespace Folklore\Entities;
 
 use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\Organisation as OrganisationContract;
+use Folklore\Entities\Concerns\IdentifiedByEntityKey;
 use Folklore\Models\Organisation as OrganisationModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 class Organisation implements HasModel, OrganisationContract
 {
+    use IdentifiedByEntityKey;
+
     protected $model;
 
     protected $members;
@@ -23,7 +26,7 @@ class Organisation implements HasModel, OrganisationContract
 
     public function id(): string
     {
-        return $this->model->id;
+        return static::entityKeyOf($this->getModel());
     }
 
     public function name(): string
