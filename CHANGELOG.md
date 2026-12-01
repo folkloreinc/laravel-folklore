@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Fixed
+
+- A `Blocks` field of the `panneau` module inside a `Group` or a `Repeater` (`sections.*.blocks`) keeps the ids of its blocks when they are saved again, instead of giving them new ids on every save: the ids a block can keep are those of the item's blocks at the path of the field, and no longer those of the item's `blocks()` for any field named `blocks`. A block can move from one block of the repeater to another with its id. An id is kept once in a save, by every `Blocks` field of the form together, and never when the item doesn't have it there ([#198](https://github.com/folkloreinc/laravel-folklore/issues/198)).
+
 ## [2.0.0-alpha.18] - 2026-11-30
 
 The block types move to `site.blocks`, and blocks go in the JSON of models other than pages, converted by `folklore:upgrade` ([#194](https://github.com/folkloreinc/laravel-folklore/issues/194), [decisions/0026](docs/decisions/0026-blocks-in-other-models.md), [upgrade](docs/upgrade.md#blocks-of-other-models)). No breaking change since alpha.17.
