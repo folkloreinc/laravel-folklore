@@ -25,7 +25,15 @@ A reference whose identifier is not a media key (a URL, a reference of another r
 
 ## Rewriting references
 
-laravel-json-data's `json-data:rewrite-references` looks at the models of `app/Models` by default; with the pages module, laravel-folklore adds its `Page` and `Block` (`JsonReferencesRewriteCommand::discoverUsing()`). It was `folklore:json-references:rewrite` until 2.0.0-alpha.4.
+laravel-json-data's `json-data:rewrite-references` and `json-data:sync-references` look at the models of `app/Models` by default; with the pages module, laravel-folklore adds the module's models (`JsonReferencesRewriteCommand::discoverUsing()`, `Folklore\Pages\PagesModelsDiscovery`). `json-data:rewrite-references` was `folklore:json-references:rewrite` until 2.0.0-alpha.4.
+
+The module's models are added only when the site doesn't read their rows with its own ([#133](https://github.com/folkloreinc/laravel-folklore/issues/133)): reading a site's pages as `Folklore\Models\Page`, with the module's schema, would rewrite or sync them with declarations that aren't the site's (a `data.parent` that isn't a reference dissociates the page's parent).
+
+- `Folklore\Models\Page` is left out when a model of `app/Models` or the model of `site.pages.model` extends it on the same table. The model of `site.pages.model` is added when it isn't in `app/Models`.
+- `Folklore\Models\Block`, deprecated, is left out when a model of `app/Models` extends it on the same table, or once the `blocks` table is dropped, after `folklore:upgrade` has converted the blocks ([decisions/0023](decisions/0023-blocks-in-the-page.md)).
+- A site without models of its own keeps both.
+
+`--model` replaces the discovered models.
 
 ## Schemas
 
