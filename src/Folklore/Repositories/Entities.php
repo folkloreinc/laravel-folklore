@@ -19,11 +19,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Grammars\PostgresGrammar;
 use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Laravel\Scout\Builder as ScoutBuilder;
+use Laravel\Scout\Searchable;
 use LogicException;
 
 /**
@@ -108,6 +110,24 @@ abstract class Entities implements EntitiesContract, QueriesEntities
     protected $identifierHandleColumn = 'handle';
 
     /**
+     * Whether the typed query searches through Laravel Scout: the search of `queryEntities()`
+     * takes the keys of `Model::search()`'s hits, and the model uses `Searchable`
+     * (`searchKeys()`). `get()` and the `search` param of `buildQueryFromParams()` don't
+     * change.
+     *
+     * @var bool
+     */
+    protected $searchesWithScout = false;
+
+    /**
+     * How many keys `searchKeys()` takes from the engine: its maximum of hits, such as
+     * Meilisearch's `maxTotalHits`. A search finds no entity beyond them.
+     *
+     * @var int
+     */
+    protected $searchKeysLimit = 1000;
+
+    /**
      * @return TModel
      */
     abstract protected function newModel(): Model;
@@ -136,15 +156,49 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * applies; its ids and exclusions are entity keys. The entities are ordered by their
      * entity key last, so that pages are stable when the sorted values are equal.
      *
+     * When the repository searches through an engine (`searchKeys()`), the search comes
+     * first: the query is constrained to the keys of the engine's hits, its filters, ids,
+     * exclusions, sorts and pagination apply in the database, and without a sort the
+     * entities keep the engine's order of relevance.
+     *
      * @return LengthAwarePaginator<int, TEntity>
      */
     public function queryEntities(EntitiesQuery $query): LengthAwarePaginator
     {
-        $builder = $this->newQueryWithParams($this->getParamsFromQuery($query));
+        $params = $this->getParamsFromQuery($query);
+        $searchKeys = null;
+        if (! is_null($query->search)) {
+            $paramsWithoutSearch = Arr::except($params, 'search');
+            /** @var array<string, mixed> $searchParams */
+            $searchParams = $this->getQueryParams($paramsWithoutSearch);
+            $searchKeys = $this->searchKeys($query->search, $searchParams);
+            if (! is_null($searchKeys)) {
+                $params = $paramsWithoutSearch;
+                $searchKeys = array_values(array_unique($searchKeys));
+                if (count($searchKeys) === 0) {
+                    /** @var Paginator<int, TEntity> $empty */
+                    $empty = new Paginator([], 0, $query->perPage, $query->page, [
+                        'path' => Paginator::resolveCurrentPath(),
+                        'pageName' => 'page',
+                    ]);
+
+                    return $empty;
+                }
+            }
+        }
+
+        $builder = $this->newQueryWithParams($params);
         if (! $builder instanceof Builder) {
             throw new LogicException(static::class.'::buildQueryFromParams() must return an Eloquent query to be queried with queryEntities().');
         }
         $column = $this->getEntityKeyName();
+        if (! is_null($searchKeys)) {
+            $searchKeyColumn = $builder->qualifyColumn($this->getSearchKeyName());
+            $builder->whereIn($searchKeyColumn, $searchKeys);
+            if (count($query->sorts) === 0) {
+                $this->orderBySearchKeys($builder, $searchKeyColumn, $searchKeys);
+            }
+        }
         if (! is_null($query->ids)) {
             $builder->whereIn($column, $query->ids);
         }
@@ -167,6 +221,79 @@ abstract class Entities implements EntitiesContract, QueriesEntities
         $models->setCollection(new Collection($entities));
 
         return $models;
+    }
+
+    /**
+     * The keys of the hits of a search engine for the typed query's search, in their order
+     * of relevance, or null when the repository doesn't search through an engine: the
+     * search is then the `search` param of `buildQueryFromParams()`. The keys are values of
+     * `getSearchKeyName()`; `queryEntities()` constrains its query to them, and applies the
+     * params (here without `search`) in the database.
+     *
+     * By default, the repository searches through Laravel Scout when it opts in
+     * (`$searchesWithScout`): the keys of `Model::search($search)`, within
+     * `$searchKeysLimit`. A repository can override it to search otherwise, or to pass
+     * some params to the engine.
+     *
+     * @param  array<string, mixed>  $params  The query's params, without `search`.
+     * @return list<int|string>|null
+     */
+    protected function searchKeys(string $search, array $params): ?array
+    {
+        if (! $this->searchesWithScout) {
+            return null;
+        }
+        $model = $this->newModel();
+        $callback = [$model::class, 'search'];
+        if (! in_array(Searchable::class, class_uses_recursive($model), true) || ! is_callable($callback)) {
+            throw new LogicException(static::class.' searches with Scout, but its model '.$model::class.' doesn\'t use '.Searchable::class.'.');
+        }
+        $builder = $callback($search);
+        if (! $builder instanceof ScoutBuilder) {
+            throw new LogicException($model::class.'::search() must return a Scout query.');
+        }
+        $keys = $builder->take($this->searchKeysLimit)->keys();
+
+        return array_values(array_filter(
+            $keys->all(),
+            fn ($key) => is_int($key) || is_string($key),
+        ));
+    }
+
+    /**
+     * The column of the keys that `searchKeys()` returns: the model's Scout key
+     * (`getScoutKeyName()`) when it has one, or its key.
+     */
+    protected function getSearchKeyName(): string
+    {
+        $model = $this->newModel();
+        $name = method_exists($model, 'getScoutKeyName') ? $model->getScoutKeyName() : null;
+
+        return is_string($name) ? $name : $model->getKeyName();
+    }
+
+    /**
+     * Orders the query by the position of each row's key among the engine's hits, with a
+     * `CASE` that SQLite, MySQL and PostgreSQL all take. It replaces the orders of the
+     * params, such as a default order: the relevance is the order of a search without a
+     * sort.
+     *
+     * @param  Builder<TModel>  $builder
+     * @param  list<int|string>  $keys
+     */
+    protected function orderBySearchKeys(Builder $builder, string $column, array $keys): void
+    {
+        $grammar = $builder->getQuery()->getGrammar();
+        // The positions are integers of ours, written as literals: a bound THEN would be
+        // text on PostgreSQL, and sort 10 before 2.
+        $cases = '';
+        foreach (array_keys($keys) as $position) {
+            $cases .= ' when ? then '.$position;
+        }
+        $base = $builder->reorder()->getQuery();
+        // orderByRaw(), with SQL of ours: the model's column and integers, the keys bound
+        $base->orders[] = ['type' => 'Raw', 'sql' => 'case '.$grammar->wrap($column).$cases.' end'];
+        $base->addBinding($keys, 'order');
     }
 
     /**

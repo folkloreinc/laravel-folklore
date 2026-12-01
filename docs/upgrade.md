@@ -116,7 +116,7 @@ The resources of Panneau 5 point to the site's repository contracts, which the p
 
 - **`order` is a list of pairs.** The adapter's lists go through the typed query, whose sorts reach `buildQueryFromParams()` as `'order' => [['title', 'asc'], ['published_at', 'desc']]`. The base repository reads it, but a repository that reads `$params['order']` itself as a column, or as one `[column, direction]` pair (`orderBy($params['order'][0], $params['order'][1])`), doesn't sort, or fails: read the pairs, or leave `order` to the base repository.
 - **The scope is the repository's params.** `scope()` returns params that the repository's `buildQueryFromParams()` reads (a `queryColumns` entry). The adapter doesn't write them on create: the resource sets the values in `creating()`.
-- **Search is opt-in.** A repository that reads `$params['search']` implements `Contracts\Repositories\SearchesEntities`; the others get no search in Panneau.
+- **Search is opt-in.** A repository that reads `$params['search']` implements `Contracts\Repositories\SearchesEntities`; the others get no search in Panneau. A repository whose `buildQueryFromParams()` returns `Model::search($term)` (Laravel Scout) can't be queried with the typed query as it is: set `protected $searchesWithScout = true;` on it (its model uses `Searchable`), and the typed query searches through the engine, then applies the other params in the database; set `$searchKeysLimit` to the engine's maximum hits if it isn't 1000. Then implement `SearchesEntities`. `get()`, and so the site's public search, don't change.
 - **Unique slugs** need the `Repositories\Concerns\ChecksSlugs` trait on the repository.
 - `Testing\PanneauRepositoryContractTests` checks each repository through the adapter.
 
