@@ -11,6 +11,7 @@ use Folklore\Models\Block as BlockModel;
 use Folklore\Panneau\Fields\Blocks;
 use Folklore\Tests\Feature\Panneau\Fixtures\ConformanceServiceProvider;
 use Folklore\Tests\Feature\Panneau\Fixtures\PagesServiceProvider;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -409,6 +410,77 @@ class PageFieldsApiTest extends PanneauTestCase
 
         $this->assertSame($queries($one), $queries($three));
         $this->getJson(self::PATH.'/'.$three)->assertJsonPath('data.blocks.3.hero.background.label', 'Image 3');
+    }
+
+    public function test_the_related_items_of_the_blocks_of_a_list_are_found_once_for_every_row()
+    {
+        $sections = array_map(fn (int $index): string => $this->page(['title' => ['fr' => 'Rubrique '.$index], 'type' => 'section']), range(1, 4));
+        $images = array_map(fn (int $index): Media => $this->image('Image '.$index), range(1, 4));
+        // Relations and images at the top and in the nested blocks of a stack
+        $create = fn (int $index) => $this->postJson(self::PATH, ['title' => ['fr' => 'Page '.$index], 'type' => 'page', 'blocks' => [
+            ['type' => 'section', 'section' => $sections[$index]],
+            ['type' => 'image', 'image' => ['id' => $images[$index]->uid]],
+            ['type' => 'stack', 'title' => 'Pile', 'blocks' => [
+                ['type' => 'section', 'section' => $sections[($index + 1) % 4]],
+                ['type' => 'gallery', 'images' => [['id' => $images[($index + 1) % 4]->uid]]],
+                ['type' => 'stack', 'title' => 'Sous-pile', 'blocks' => [['type' => 'section', 'section' => $sections[($index + 2) % 4]]]],
+            ]],
+        ]])->assertCreated();
+        // The sections come first in the list, then the pages
+        $list = self::PATH.'?perPage=20';
+
+        $queries = function () use ($list): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->getJson($list)->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $create(0);
+        $one = $queries();
+        $create(1);
+        $create(2);
+        $create(3);
+
+        $this->assertSame($one, $queries());
+        $response = $this->getJson($list)->assertOk()->assertJsonCount(8, 'data');
+        foreach (range(0, 3) as $index) {
+            $row = 'data.'.($index + 4);
+            $response
+                ->assertJsonPath("{$row}.title.fr", 'Page '.$index)
+                ->assertJsonPath("{$row}.blocks.0.section.label.fr", 'Rubrique '.($index + 1))
+                ->assertJsonPath("{$row}.blocks.1.image.label", 'Image '.($index + 1))
+                ->assertJsonPath("{$row}.blocks.2.blocks.0.section.label.fr", 'Rubrique '.(($index + 1) % 4 + 1))
+                ->assertJsonPath("{$row}.blocks.2.blocks.1.images.0.label", 'Image '.(($index + 1) % 4 + 1))
+                ->assertJsonPath("{$row}.blocks.2.blocks.2.blocks.0.section.label.fr", 'Rubrique '.(($index + 2) % 4 + 1));
+        }
+        // A list reads the same blocks as an item
+        $this->assertSame(
+            $this->getJson(self::PATH.'/'.$response->json('data.7.id'))->json('data.blocks'),
+            $response->json('data.7.blocks'),
+        );
+    }
+
+    public function test_the_related_items_of_blocks_are_found_again_in_the_next_job_or_request()
+    {
+        $section = $this->page(['title' => ['fr' => 'Avant'], 'type' => 'section']);
+        $field = Blocks::make('blocks');
+        $label = function () use ($field, $section): mixed {
+            $serialized = $field->serialize([['type' => 'section', 'section' => $section]]);
+
+            return is_array($serialized) ? data_get($serialized, '0.section.label.fr') : null;
+        };
+
+        $this->assertSame('Avant', $label());
+        $this->app->make(Pages::class)->update($section, ['title' => ['fr' => 'Après']]);
+        // A queue worker forgets the scoped instances after each job
+        $this->app->forgetScopedInstances();
+        $this->assertSame('Après', $label());
+        $this->app->make(Pages::class)->update($section, ['title' => ['fr' => 'Encore']]);
+        $this->app->instance('request', Request::create('/'));
+        $this->assertSame('Encore', $label());
     }
 
     public function test_a_block_type_is_offered_only_if_the_field_allows_it()

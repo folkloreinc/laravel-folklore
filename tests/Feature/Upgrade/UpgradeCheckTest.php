@@ -9,7 +9,9 @@ use Folklore\Models\Media;
 use Folklore\ServiceProvider;
 use Folklore\Tests\Feature\Upgrade\Fixtures\BrokenModel;
 use Folklore\Tests\Feature\Upgrade\Fixtures\CastArticle;
+use Folklore\Tests\Feature\Upgrade\Fixtures\DocumentArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\LegacyArticle;
+use Folklore\Tests\Feature\Upgrade\Fixtures\UndeclaredArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\UnreadableModel;
 use Folklore\Tests\TestCase;
 use Folklore\Upgrade\Checks\BlocksCheck;
@@ -622,6 +624,90 @@ class UpgradeCheckTest extends TestCase
         $this->assertSame(Severity::Todo, $key->severity);
     }
 
+    public function test_strings_at_paths_that_the_cast_doesnt_declare_dont_break()
+    {
+        // #201: a document of an external format, with `media://` strings of its own
+        $this->documentArticles(fn (Media $media) => [
+            'thumbnail' => 'media://'.$media->uid,
+            'document' => [
+                'medias' => [['id' => '1', 'src' => 'media://1'], ['id' => '2', 'src' => 'media://2']],
+                'body' => [['type' => 'image', 'media' => 'media://2'], ['type' => 'file', 'file' => 'medias://3']],
+            ],
+        ]);
+        config()->set('site.medias.reference_key', 'media');
+
+        $findings = $this->check(new StoredReferencesCheck, [DocumentArticle::class]);
+
+        $this->assertSame([], array_values(array_filter($findings, fn (Finding $finding) => $finding->severity === Severity::Breaking)));
+        $this->assertNull($this->finding($findings, 'stores `medias://` references', required: false));
+        foreach ($findings as $finding) {
+            $this->assertStringNotContainsString('rewrite-references --', (string) $finding->fix);
+        }
+        $declared = $this->finding($findings, DocumentArticle::class.'::data` is cast with `JsonDataCast` and holds references');
+        $this->assertSame(['data.thumbnail → media:// (1)'], $declared->locations);
+        $undeclared = $this->finding($findings, DocumentArticle::class.'::data` holds strings that look like references at paths it doesn\'t declare, besides those it declares');
+        $this->assertSame(Severity::Info, $undeclared->severity);
+        $this->assertStringContainsString('`json-data:rewrite-references` leaves them as they are', $undeclared->message);
+        $this->assertSame([
+            'data.document.body.*.file → medias:// (1)',
+            'data.document.body.*.media → media:// (1)',
+            'data.document.medias.*.src → media:// (2)',
+        ], $undeclared->locations);
+        $this->assertArrayNotHasKey('medias', (new StoredReferencesCheck)->keys(new Site(self::SITE, $this->app['config'], $this->app['db'], Site::PATHS, [DocumentArticle::class])));
+    }
+
+    public function test_references_by_id_at_a_declared_path_still_break_beside_undeclared_strings()
+    {
+        $this->documentArticles(fn (Media $media) => [
+            'thumbnail' => 'media://'.$media->getKey(),
+            'document' => ['medias' => [['src' => 'media://9001'], ['src' => 'media://9002']]],
+        ]);
+
+        $findings = $this->check(new StoredReferencesCheck, [DocumentArticle::class]);
+
+        // Only the identifier at the declared path is counted
+        $byId = $this->finding($findings, 'None of the 1 `media://` identifiers read match');
+        $this->assertSame(Severity::Breaking, $byId->severity);
+        $this->assertStringContainsString('They look like ids.', $byId->message);
+        $this->assertStringContainsString('--from=media --to=medias', (string) $byId->fix);
+        $this->assertSame([DocumentArticle::class.'::data'], $byId->locations);
+        $this->assertSame(['data.document.medias.*.src → media:// (2)'], $this->finding($findings, 'at paths it doesn\'t declare')->locations);
+    }
+
+    public function test_the_rewrite_of_references_leaves_the_strings_at_undeclared_paths()
+    {
+        [$media] = $this->documentArticles(fn (Media $media) => [
+            'thumbnail' => 'media://'.$media->uid,
+            'document' => ['medias' => [['src' => 'media://'.$media->uid]]],
+        ]);
+
+        $this->artisan('json-data:rewrite-references', ['--from' => 'media', '--to' => 'medias', '--model' => [DocumentArticle::class]])
+            ->assertSuccessful();
+
+        // MySQL reorders the keys of a JSON column
+        $this->assertEquals([
+            'thumbnail' => 'medias://'.$media->getKey(),
+            'document' => ['medias' => [['src' => 'media://'.$media->uid]]],
+        ], json_decode((string) DB::table('upgrade_document_articles')->value('data'), true));
+    }
+
+    public function test_strings_of_a_cast_column_without_declarations_are_reported_as_undeclared()
+    {
+        Schema::create('upgrade_undeclared_articles', function (Blueprint $table) {
+            $table->id();
+            $table->json('data')->nullable();
+        });
+        DB::table('upgrade_undeclared_articles')->insert(['data' => json_encode(['cover' => 'media://12'])]);
+
+        $findings = $this->check(new StoredReferencesCheck, [UndeclaredArticle::class]);
+
+        $undeclared = $this->finding($findings, UndeclaredArticle::class.'::data` is cast with `JsonDataCast` but declares no reference path');
+        $this->assertSame(Severity::Info, $undeclared->severity);
+        $this->assertSame(['data.cover → media:// (1)'], $undeclared->locations);
+        $this->assertStringContainsString('declare these paths', (string) $undeclared->fix);
+        $this->assertNull($this->finding($findings, '`media://` identifiers', required: false));
+    }
+
     public function test_stored_references_are_read_by_key_in_chunks_up_to_the_limit()
     {
         $this->legacyArticles([]);
@@ -727,6 +813,26 @@ class UpgradeCheckTest extends TestCase
         foreach ($references as $reference) {
             DB::table('upgrade_legacy_articles')->insert(['data' => json_encode(['cover' => $reference])]);
         }
+    }
+
+    /**
+     * The table of `DocumentArticle`, with a row of the data made for a media.
+     *
+     * @param  callable(Media): array<string, mixed>  $data
+     * @return list<Media>
+     */
+    private function documentArticles(callable $data): array
+    {
+        $this->migrateMediatheque();
+        $media = new Media;
+        $media->forceFill(['type' => 'image', 'name' => 'One', 'status' => 'ready', 'visibility' => 'public'])->save();
+        Schema::create('upgrade_document_articles', function (Blueprint $table) {
+            $table->id();
+            $table->json('data')->nullable();
+        });
+        DB::table('upgrade_document_articles')->insert(['data' => json_encode($data($media))]);
+
+        return [$media];
     }
 
     /**

@@ -70,6 +70,7 @@ class RemovedModulesCheck implements Check
         'Folklore\\Panneau\\EntitiesRepository',
         'Folklore\\Panneau\\PanneauServiceProvider',
         'Folklore\\Panneau\\SearchableEntitiesRepository',
+        'Folklore\\Panneau\\Fields\\BlockLookups',
         'Folklore\\Panneau\\Fields\\Blocks',
         'Folklore\\Panneau\\Fields\\LegacyPageSlug',
         'Folklore\\Panneau\\Fields\\Page',
