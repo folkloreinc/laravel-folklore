@@ -191,7 +191,7 @@ abstract class Entities implements EntitiesContract, QueriesEntities
         if (! $builder instanceof Builder) {
             throw new LogicException(static::class.'::buildQueryFromParams() must return an Eloquent query to be queried with queryEntities().');
         }
-        $column = $this->getEntityKeyName();
+        $column = $builder->qualifyColumn($this->getEntityKeyName());
         if (! is_null($searchKeys)) {
             $searchKeyColumn = $builder->qualifyColumn($this->getSearchKeyName());
             $builder->whereIn($searchKeyColumn, $searchKeys);
@@ -205,7 +205,7 @@ abstract class Entities implements EntitiesContract, QueriesEntities
         if (count($query->except) > 0) {
             $builder->whereNotIn($column, $query->except);
         }
-        $builder->orderBy($builder->qualifyColumn($column));
+        $builder->orderBy($column);
 
         $models = $builder->paginate($query->perPage, ['*'], 'page', $query->page);
         if ($this->loadsJsonReferences) {
@@ -389,8 +389,10 @@ abstract class Entities implements EntitiesContract, QueriesEntities
             throw new InvalidArgumentException('The column must be a string or an expression.');
         }
 
-        return $this->newQueryInContext()
-            ->where($this->getEntityKeyName(), $id)
+        $query = $this->newQueryInContext();
+
+        return $query
+            ->where($query->qualifyColumn($this->getEntityKeyName()), $id)
             ->value($column);
     }
 
@@ -491,8 +493,10 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      */
     protected function findModelById($id, $params = null)
     {
-        return $this->newQueryInContext(is_array($params) ? array_filter($params, 'is_string', ARRAY_FILTER_USE_KEY) : [])
-            ->where($this->getEntityKeyName(), $id)
+        $query = $this->newQueryInContext(is_array($params) ? array_filter($params, 'is_string', ARRAY_FILTER_USE_KEY) : []);
+
+        return $query
+            ->where($query->qualifyColumn($this->getEntityKeyName()), $id)
             ->first();
     }
 
