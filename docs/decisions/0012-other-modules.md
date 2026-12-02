@@ -24,7 +24,7 @@ Each module is opt-in in `config/site.php`; nothing boots unless enabled.
 
 **Deprecated:** `assets:view` and `LocalMiddleware`, which serve the webpack asset manifest, until Vite helpers replace them.
 
-**Changed:** the global override of the paginator's page resolver is removed. `OffsetPaginator` resolves its own offset.
+**Changed:** the global override of the paginator's page resolver is removed. `OffsetPaginator` resolves its own offset. Not done yet: see "State of the code" below.
 
 **Removed** (no active site uses them):
 
@@ -38,3 +38,12 @@ Each module is opt-in in `config/site.php`; nothing boots unless enabled.
 - `google/apiclient` and `parsecsv/php-parsecsv` leave the dependencies (`parsecsv` stays suggested for Drive's CSV export).
 - `folklore:upgrade --check` reports a site that uses a removed module; it stays on 1.1 or moves the code into the application.
 - The `make:*` generators stay, and are updated for the 2.0 base classes.
+
+## State of the code
+
+What `v2.x` does on 2026-12-02, where it differs from the decision ([#216](https://github.com/folkloreinc/laravel-folklore/issues/216)). Each item stays open on the [roadmap](../roadmap.md) until it lands.
+
+- **The paginator's page resolver** is still overridden, by the `http` module only. It sets `OffsetPaginator::currentPageResolver()`, which is static on Laravel's `AbstractPaginator`, so it replaces the resolver of every paginator: a missing, negative or invalid page resolves to 0, where Laravel resolves it to 1 (`LengthAwarePaginator` still starts at page 1, since it treats a page below 1 as 1). With the `http` module off, Laravel's resolver stays. `tests/Feature/Http/PageResolverTest.php` describes this behaviour; removing the override changes that test.
+- **The site manager and organisations** still ship, off by default (`site.modules.sites`, `site.modules.organisations`), with the organisations' migrations and the `roles` table. Their removal is tracked by [#211](https://github.com/folkloreinc/laravel-folklore/issues/211). PubSubHubbub is removed ([#221](https://github.com/folkloreinc/laravel-folklore/issues/221)).
+- **The `Contact`, `Person` and `Contactable` contracts** are kept: the `customerio` module reads a customer's email and phone through `Contact`, so they are no longer "implemented by nothing" ([upgrade.md](../upgrade.md)).
+- **Google Places** still uses `google/apiclient`, which stays suggested until Places moves to Laravel's HTTP client.
