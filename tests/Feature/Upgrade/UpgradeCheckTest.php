@@ -514,7 +514,7 @@ class UpgradeCheckTest extends TestCase
 
         $this->assertSame(Severity::Breaking, $media->severity);
         $this->assertStringContainsString('which look like ids', $media->message);
-        $this->assertSame('No model casts their columns with `JsonDataCast`: rewrite them to uids with the mediatheque: `php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data`.', $media->fix);
+        $this->assertSame('No model casts their columns with `JsonDataCast`: rewrite them to uids with the mediatheque (2.0.0-alpha.19 or later): `php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data --reference-key=media`. `--reference-key=media` leaves the `medias://` references as they are, which the site reads by id.', $media->fix);
     }
 
     public function test_media_references_by_id_break_beside_references_by_uid()
@@ -568,7 +568,7 @@ class UpgradeCheckTest extends TestCase
         $this->assertStringContainsString('`php artisan mediatheque:install --upgrade`, `php artisan migrate`, `php artisan mediatheque:upgrade`', (string) $upgrade->fix);
         $ids = $this->finding($findings, 'The 1 `media://` identifiers read are integers');
         $this->assertSame(Severity::Breaking, $ids->severity);
-        $this->assertStringContainsString('`php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data`', (string) $ids->fix);
+        $this->assertStringContainsString('`php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data --reference-key=media`', (string) $ids->fix);
         $this->assertSame([LegacyArticle::class.'::data'], $ids->locations);
         $this->assertNull($this->finding($findings, 'could not be looked up in `'.Media::class.'`: ', required: false));
     }
@@ -719,7 +719,8 @@ class UpgradeCheckTest extends TestCase
         $this->assertSame(Severity::Breaking, $byId->severity);
         $this->assertSame(
             'In the columns cast with `JsonDataCast`, rewrite them to uids once the mediatheque is upgraded: `php artisan json-data:rewrite-references --from=media --from-column=id --to=media`.'
-            .' In the columns no model casts with `JsonDataCast`, rewrite them to uids with the mediatheque: `php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data`.',
+            .' In the columns no model casts with `JsonDataCast`, rewrite them to uids with the mediatheque (2.0.0-alpha.19 or later): `php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data --reference-key=media`.'
+            .' `--reference-key=media` leaves the `medias://` references as they are, which the site reads by id.',
             $byId->fix,
         );
         $this->assertSame([DocumentArticle::class.'::data', LegacyArticle::class.'::data'], $byId->locations);

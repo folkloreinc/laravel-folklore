@@ -352,7 +352,8 @@ class StoredReferencesCheck implements Check
      * How to fix the references of a key that match nothing. For `media://` by id, the
      * rewrite to uids of the mediatheque's upgrade guide: `json-data:rewrite-references`
      * for the columns cast with `JsonDataCast`, whose declarations it reads, and
-     * `mediatheque:upgrade --references` for the others, which it reads as raw JSON (#231).
+     * `mediatheque:upgrade --references` for the others, which it reads as raw JSON (#231),
+     * with `--reference-key=media`: without it, it rewrites `medias://<id>` too.
      *
      * @param  array<string, bool>|null  $columns  The columns that hold references by id, as `table.column`, and whether a model casts them with `JsonDataCast`; null when they aren't by id.
      */
@@ -371,7 +372,7 @@ class StoredReferencesCheck implements Check
         if (count($uncast) > 0) {
             $references = implode(' ', array_map(fn (string $column) => "--references={$column}", $uncast));
             $fixes[] = (count($uncast) < count($columns) ? 'In the columns no model casts with `JsonDataCast`, rewrite' : 'No model casts their columns with `JsonDataCast`: rewrite')
-                ." them to uids with the mediatheque: `php artisan mediatheque:upgrade {$references}`.";
+                ." them to uids with the mediatheque (2.0.0-alpha.19 or later): `php artisan mediatheque:upgrade {$references} --reference-key=media`. `--reference-key=media` leaves the `medias://` references as they are, which the site reads by id.";
         }
 
         return implode(' ', $fixes);
