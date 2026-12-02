@@ -210,12 +210,28 @@ class UpgradeCheckTest extends TestCase
     public function test_the_contact_contracts_are_kept_for_customer_io()
     {
         $findings = $this->checkFiles(new RemovedModulesCheck, [
-            'app/Entities/User.php' => "<?php\n\nuse Folklore\\Contracts\\Entities\\Contact;\nuse Folklore\\Contracts\\Entities\\Contactable;\nuse Folklore\\Contracts\\Entities\\Person;\n",
+            'app/Entities/User.php' => "<?php\n\nuse Folklore\\Contracts\\Entities\\Contact;\nuse Folklore\\Contracts\\Entities\\Person;\n",
         ]);
 
-        $this->assertNull($this->finding($findings, 'Contact', required: false));
         $this->assertSame([], array_merge(...array_map(fn (Finding $finding) => $finding->locations, $findings)));
         $this->assertTrue(is_subclass_of(Customer::class, Contact::class));
+    }
+
+    public function test_it_reports_the_removed_contactable_and_location_type_contracts()
+    {
+        $findings = $this->checkFiles(new RemovedModulesCheck, [
+            'app/Entities/User.php' => "<?php\n\nuse Folklore\\Contracts\\Entities\\Contact;\n\nclass User implements Contact, \\Folklore\\Contracts\\Entities\\Contactable\n{\n}\n",
+            'app/Entities/Place.php' => "<?php\n\nuse Folklore\\Contracts\\Services\\Google\\Places\\LocationType;\n\nclass Place implements LocationType\n{\n}\n",
+        ]);
+
+        $finding = $this->finding($findings, '`Contactable` and `LocationType`');
+        $this->assertSame(Severity::Breaking, $finding->severity);
+        $this->assertEqualsCanonicalizing([
+            'app/Entities/Place.php:3 (Folklore\\Contracts\\Services\\Google\\Places\\LocationType)',
+            'app/Entities/User.php:5 (Folklore\\Contracts\\Entities\\Contactable)',
+        ], $finding->locations);
+        $this->assertFalse(interface_exists('Folklore\\Contracts\\Entities\\Contactable'));
+        $this->assertFalse(interface_exists('Folklore\\Contracts\\Services\\Google\\Places\\LocationType'));
     }
 
     public function test_the_csv_export_of_google_drive_needs_parsecsv()

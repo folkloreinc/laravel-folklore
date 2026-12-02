@@ -31,7 +31,9 @@ Each module is opt-in in `config/site.php`; nothing boots unless enabled.
 - the site manager;
 - organisations, with the unused `roles` table;
 - PubSubHubbub;
-- the `Contact`, `Person` and `Contactable` contracts, which nothing implements.
+- the `Contactable` contract, which nothing implements, and Google Places' empty `LocationType` contract (amended on 2026-12-02, [#211](https://github.com/folkloreinc/laravel-folklore/issues/211)).
+
+**Kept, amended on 2026-12-02:** the `Contact` and `Person` contracts, first listed as removed: the `customerio` module reads a customer's email and phone through `Contact`, which `CustomerIo\Customer` extends.
 
 ## Consequences
 
@@ -44,6 +46,6 @@ Each module is opt-in in `config/site.php`; nothing boots unless enabled.
 What `v2.x` does on 2026-12-02, where it differs from the decision ([#216](https://github.com/folkloreinc/laravel-folklore/issues/216)). Each item stays open on the [roadmap](../roadmap.md) until it lands.
 
 - **The paginator's page resolver** is still overridden, by the `http` module only. It sets `OffsetPaginator::currentPageResolver()`, which is static on Laravel's `AbstractPaginator`, so it replaces the resolver of every paginator: a missing, negative or invalid page resolves to 0, where Laravel resolves it to 1 (`LengthAwarePaginator` still starts at page 1, since it treats a page below 1 as 1). With the `http` module off, Laravel's resolver stays. `tests/Feature/Http/PageResolverTest.php` describes this behaviour; removing the override changes that test.
-- **The site manager and organisations** still ship, off by default (`site.modules.sites`, `site.modules.organisations`), with the organisations' migrations and the `roles` table. Their removal is tracked by [#211](https://github.com/folkloreinc/laravel-folklore/issues/211). PubSubHubbub is removed ([#221](https://github.com/folkloreinc/laravel-folklore/issues/221)).
-- **The `Contact`, `Person` and `Contactable` contracts** are kept: the `customerio` module reads a customer's email and phone through `Contact`, so they are no longer "implemented by nothing" ([upgrade.md](../upgrade.md)).
+- **The site manager, organisations, PubSubHubbub, `Contactable` and `LocationType`** are removed ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211), [#221](https://github.com/folkloreinc/laravel-folklore/issues/221)), and `folklore:upgrade --check` reports a site that uses them.
+- **The `Contact` and `Person` contracts** are kept (see **Kept, amended** above).
 - **Google Places** still uses `google/apiclient`, which stays suggested until Places moves to Laravel's HTTP client.

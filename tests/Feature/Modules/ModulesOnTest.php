@@ -4,11 +4,9 @@ namespace Folklore\Tests\Feature\Modules;
 
 use Folklore\Contracts\Repositories\Blocks;
 use Folklore\Contracts\Repositories\Medias;
-use Folklore\Contracts\Repositories\Organisations;
 use Folklore\Contracts\Repositories\Pages;
 use Folklore\Contracts\Repositories\Users;
 use Folklore\Contracts\Services\Google\Maps;
-use Folklore\Contracts\Site\Factory as SiteFactory;
 use Folklore\Exceptions\ModuleRequirementMissing;
 use Folklore\Models\Media;
 use Folklore\Models\MediaFile;
@@ -59,14 +57,12 @@ class ModulesOnTest extends TestCase
         $this->assertTrue($this->app->bound(Medias::class));
         $this->assertTrue($this->app->bound(Pages::class));
         $this->assertTrue($this->app->bound(Blocks::class));
-        $this->assertTrue($this->app->bound(Organisations::class));
     }
 
     public function test_each_module_registers_its_services()
     {
         $this->assertSame(Media::class, $this->app['config']->get('mediatheque.models.media'));
         $this->assertSame(MediaFile::class, $this->app['config']->get('mediatheque.models.file'));
-        $this->assertTrue($this->app->bound(SiteFactory::class));
         $this->assertTrue($this->app->bound(Maps::class));
         $this->assertTrue(ResponseFactory::hasMacro('pixel'));
         $this->assertTrue(ResponseFactory::hasMacro('csv'));
@@ -96,7 +92,6 @@ class ModulesOnTest extends TestCase
         $this->assertTrue($this->app->bound(Blocks::class));
         $this->assertFalse($this->app->bound(Users::class));
         $this->assertFalse($this->app->bound(Medias::class));
-        $this->assertFalse($this->app->bound(SiteFactory::class));
     }
 
     public function test_a_module_whose_package_is_missing_fails_with_the_package_to_require()
