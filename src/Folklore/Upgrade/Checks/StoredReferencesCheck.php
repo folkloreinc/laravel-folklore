@@ -155,31 +155,43 @@ class StoredReferencesCheck implements Check
      * The models and attributes (`App\Models\Page::data`) whose stored JSON holds a
      * reference of a key, read from every row, whatever the site's `limit`: the decisions
      * of `folklore:upgrade` don't rest on a sample. An attribute is read until its first
-     * reference of the key, in chunks of `Upgrade::CHUNK` rows. The attributes that can't
-     * be read are left out, and so are the strings at the paths that an attribute cast
-     * with `JsonDataCast` doesn't declare.
+     * reference of the key, in chunks of `Upgrade::CHUNK` rows. A row that can't be read is
+     * skipped, and the rows after it are read; the rows and attributes that can't be read
+     * are given in `$unreadable`, by attribute, with how many rows and the first error, and
+     * so are the strings at the paths that an attribute cast with `JsonDataCast` doesn't
+     * declare left out.
      *
+     * @param  array<string, array{rows: int, error: string}>  $unreadable
      * @return list<string>
      */
-    public function locations(Site $site, string $key): array
+    public function locations(Site $site, string $key, array &$unreadable = []): array
     {
         $locations = [];
         foreach ($site->models() as $class) {
             $model = new $class;
             foreach ($this->jsonAttributes($model) as $attribute => $cast) {
+                $location = "{$class}::{$attribute}";
                 try {
                     foreach (self::storedValues($model, $attribute, 0) as $value) {
                         $declared = [];
                         $undeclared = [];
-                        $this->collectValue($model, $attribute, $cast !== null, $value, $declared, $undeclared);
+                        try {
+                            $this->collectValue($model, $attribute, $cast !== null, $value, $declared, $undeclared);
+                        } catch (Throwable $e) {
+                            $unreadable[$location] ??= ['rows' => 0, 'error' => $e->getMessage()];
+                            $unreadable[$location]['rows']++;
+
+                            continue;
+                        }
                         if (count(array_filter($declared, fn (array $keys) => isset($keys[$key]))) > 0) {
-                            $locations[] = "{$class}::{$attribute}";
+                            $locations[] = $location;
 
                             break;
                         }
                     }
-                } catch (Throwable) {
-                    continue;
+                } catch (Throwable $e) {
+                    // The column can't be read: its rows after the error are left out
+                    $unreadable[$location] ??= ['rows' => 0, 'error' => $e->getMessage()];
                 }
             }
         }

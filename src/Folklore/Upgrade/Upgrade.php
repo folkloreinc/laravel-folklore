@@ -63,7 +63,7 @@ class Upgrade
         $notes = [];
         $usage = ModuleUsage::of($site);
         $config = $config
-            ? $this->writable($site, [...$this->modules($site, $usage, $notes), ...$this->medias($site, $usage)], $notes)
+            ? $this->writable($site, [...$this->modules($site, $usage, $notes), ...$this->medias($site, $usage, $notes)], $notes)
             : [];
         $rows = $this->mediaPivotRows($site, $usage, $notes);
         $blocks = $this->convertBlocks($site, false);
@@ -226,15 +226,32 @@ class Upgrade
      * URLs of image sizes for a site that serves its images at 1.x URLs only.
      *
      * @param  array<string, list<string>>  $usage  `ModuleUsage::of()`
+     * @param  list<Finding>  $notes
      * @return list<ConfigChange>
      */
-    protected function medias(Site $site, array $usage = []): array
+    protected function medias(Site $site, array $usage = [], array &$notes = []): array
     {
         $changes = [];
 
         // Every row is read: a reference past the site's `limit` decides it too
-        $stored = (new StoredReferencesCheck)->locations($site, 'medias');
-        if (count($stored) > 0 && $site->config('site.medias.reference_key', 'media') !== 'medias') {
+        $unreadable = [];
+        $stored = (new StoredReferencesCheck)->locations($site, 'medias', $unreadable);
+        $keyed = $site->config('site.medias.reference_key', 'media') === 'medias';
+        if (count($stored) === 0 && ! $keyed && count($unreadable) > 0) {
+            // The rows that can't be read may hold `medias://` references
+            $notes[] = Finding::todo(
+                'Rows of JSON columns could not be read to look for `medias://` references: `medias.reference_key` is decided without them.',
+                'Fix these rows, or their model\'s declarations, and run `folklore:upgrade` again; if they store `medias://` references, set `site.medias.reference_key` to `medias` yourself.',
+                array_map(
+                    fn (string $location, array $read) => $read['rows'] > 0
+                        ? "{$location}: {$read['rows']} rows, {$read['error']}"
+                        : "{$location}: {$read['error']}",
+                    array_keys($unreadable),
+                    $unreadable,
+                ),
+            );
+        }
+        if (count($stored) > 0 && ! $keyed) {
             $changes[] = new ConfigChange(
                 'medias.reference_key',
                 'medias',
