@@ -58,6 +58,10 @@ class StoredReferencesCheck implements Check
         $identifiers = [];
         /** @var array<string, list<string>> $locations */
         $locations = [];
+        // The columns that hold each key, as `table.column`, and whether a model casts them
+        // with `JsonDataCast`: the rewrite of references by id depends on it
+        /** @var array<string, array<string, bool>> $columns */
+        $columns = [];
         foreach ($models as $class) {
             try {
                 $model = new $class;
@@ -83,6 +87,8 @@ class StoredReferencesCheck implements Check
                             $paths[] = "{$attribute}.{$path} → {$key}:// ({$found['count']})";
                             $identifiers[$key] = array_slice(array_values(array_unique([...$identifiers[$key] ?? [], ...$found['identifiers']])), 0, self::SAMPLE);
                             $locations[$key][] = "{$class}::{$attribute}";
+                            $table = "{$model->getTable()}.{$attribute}";
+                            $columns[$key][$table] = ($columns[$key][$table] ?? false) || $cast !== null;
                         }
                     }
 
@@ -104,7 +110,7 @@ class StoredReferencesCheck implements Check
         }
 
         foreach ($identifiers as $key => $sample) {
-            yield from $this->checkKey($site, $key, $sample, array_values(array_unique($locations[$key] ?? [])));
+            yield from $this->checkKey($site, $key, $sample, array_values(array_unique($locations[$key] ?? [])), $columns[$key] ?? []);
         }
 
         if (isset($identifiers['medias']) && $site->config('site.medias.reference_key', 'media') !== 'medias') {
@@ -150,9 +156,10 @@ class StoredReferencesCheck implements Check
      *
      * @param  list<string>  $sample
      * @param  list<string>  $locations
+     * @param  array<string, bool>  $columns  The columns that hold the key, as `table.column`, and whether a model casts them with `JsonDataCast`.
      * @return iterable<Finding>
      */
-    protected function checkKey(Site $site, string $key, array $sample, array $locations): iterable
+    protected function checkKey(Site $site, string $key, array $sample, array $locations, array $columns = []): iterable
     {
         $target = $this->targets($site)[$key] ?? null;
         if (is_null($target)) {
@@ -174,7 +181,6 @@ class StoredReferencesCheck implements Check
         $model = new $class;
         $total = count($sample);
         $integers = count(array_filter($sample, fn (string $identifier) => ctype_digit($identifier)));
-        $numeric = $total > 0 && $integers === $total;
         // Integers read in another column than the key: ids, where 2.0 reads uids. Without a
         // lookup, all of them are reported, even in a sample that has other identifiers
         $byId = $integers > 0 && $column !== $model->getKeyName();
@@ -192,7 +198,7 @@ class StoredReferencesCheck implements Check
                     $locations,
                 );
             if ($byId) {
-                yield $this->identifiersById($key, $integers, $total, "`{$class}` by `{$column}`", $locations);
+                yield $this->identifiersById($key, $integers, $total, "`{$class}` by `{$column}`", $locations, $columns);
             }
 
             return;
@@ -211,7 +217,7 @@ class StoredReferencesCheck implements Check
                     $locations,
                 );
             if ($byId) {
-                yield $this->identifiersById($key, $integers, $total, "`{$class}` by `{$column}`", $locations);
+                yield $this->identifiersById($key, $integers, $total, "`{$class}` by `{$column}`", $locations, $columns);
             }
 
             return;
@@ -236,7 +242,7 @@ class StoredReferencesCheck implements Check
         } catch (Throwable $e) {
             yield Finding::info("The identifiers of `{$key}://` could not be looked up in `{$class}`: ".$e->getMessage());
             if ($byId) {
-                yield $this->identifiersById($key, $integers, $total, "`{$class}` by `{$column}`", $locations);
+                yield $this->identifiersById($key, $integers, $total, "`{$class}` by `{$column}`", $locations, $columns);
             }
 
             return;
@@ -246,7 +252,7 @@ class StoredReferencesCheck implements Check
         if ($byId) {
             $ids = count($integerCandidates) - $foundIntegers;
             if ($ids > 0) {
-                yield $this->identifiersById($key, $ids, $total, $where, $locations);
+                yield $this->identifiersById($key, $ids, $total, $where, $locations, $columns);
             }
             $others = count($otherCandidates);
             if ($foundOthers < $others) {
@@ -263,7 +269,7 @@ class StoredReferencesCheck implements Check
         if ($found === 0) {
             yield Finding::breaking(
                 "None of the {$total} `{$key}://` identifiers read match {$where}, which 2.0 maps `{$key}` to.",
-                $this->rewriteFix($key, $numeric),
+                $this->rewriteFix($key),
                 $locations,
             );
         } elseif ($found < $total) {
@@ -281,8 +287,9 @@ class StoredReferencesCheck implements Check
      * looking them up, for a table that isn't upgraded yet, or that can't be read.
      *
      * @param  list<string>  $locations
+     * @param  array<string, bool>  $columns
      */
-    protected function identifiersById(string $key, int $integers, int $total, string $where, array $locations): Finding
+    protected function identifiersById(string $key, int $integers, int $total, string $where, array $locations, array $columns = []): Finding
     {
         $read = $integers === $total
             ? "The {$total} `{$key}://` identifiers read are integers"
@@ -290,7 +297,7 @@ class StoredReferencesCheck implements Check
 
         return Finding::breaking(
             "{$read}, which look like ids, and 2.0 maps `{$key}` to {$where}.",
-            $this->rewriteFix($key, true),
+            $this->rewriteFix($key, $columns),
             $locations,
         );
     }
@@ -305,11 +312,33 @@ class StoredReferencesCheck implements Check
         return count($identifiers) === 0 ? 0 : $model->newQueryWithoutScopes()->whereIn($column, $identifiers)->distinct()->count($column);
     }
 
-    protected function rewriteFix(string $key, bool $numeric): string
+    /**
+     * How to fix the references of a key that match nothing. For `media://` by id, the
+     * rewrite to uids of the mediatheque's upgrade guide: `json-data:rewrite-references`
+     * for the columns cast with `JsonDataCast`, whose declarations it reads, and
+     * `mediatheque:upgrade --references` for the others, which it reads as raw JSON (#231).
+     *
+     * @param  array<string, bool>|null  $columns  The columns that hold references by id, as `table.column`, and whether a model casts them with `JsonDataCast`; null when they aren't by id.
+     */
+    protected function rewriteFix(string $key, ?array $columns = null): string
     {
-        return $key === 'media' && $numeric
-            ? 'Rewrite them to `medias://`, the key of media by id: `json-data:rewrite-references --from=media --to=medias` once the models are cast with `JsonDataCast`, or with the site\'s own code before.'
-            : "Map `{$key}` to the model and column its identifiers are, or rewrite the references.";
+        if ($key !== 'media' || is_null($columns)) {
+            return "Map `{$key}` to the model and column its identifiers are, or rewrite the references.";
+        }
+
+        $uncast = array_keys(array_filter($columns, fn (bool $cast) => ! $cast));
+        $fixes = [];
+        if (count($uncast) < count($columns) || count($columns) === 0) {
+            $fixes[] = (count($uncast) > 0 ? 'In the columns cast with `JsonDataCast`, rewrite' : 'Rewrite')
+                .' them to uids once the mediatheque is upgraded: `php artisan json-data:rewrite-references --from=media --from-column=id --to=media`.';
+        }
+        if (count($uncast) > 0) {
+            $references = implode(' ', array_map(fn (string $column) => "--references={$column}", $uncast));
+            $fixes[] = (count($uncast) < count($columns) ? 'In the columns no model casts with `JsonDataCast`, rewrite' : 'No model casts their columns with `JsonDataCast`: rewrite')
+                ." them to uids with the mediatheque: `php artisan mediatheque:upgrade {$references}`.";
+        }
+
+        return implode(' ', $fixes);
     }
 
     /**
