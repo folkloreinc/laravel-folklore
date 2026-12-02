@@ -54,11 +54,17 @@ class Upgrade
      */
     public const CHUNK = 500;
 
-    public function plan(Site $site): UpgradePlan
+    /**
+     * What the upgrade changes in the site. Without `$config`, only its data: the config
+     * part isn't read, and the plan sets nothing in `config/site.php` (`--data-only`).
+     */
+    public function plan(Site $site, bool $config = true): UpgradePlan
     {
         $notes = [];
         $usage = ModuleUsage::of($site);
-        $config = $this->writable($site, [...$this->modules($site, $usage, $notes), ...$this->medias($site, $usage)], $notes);
+        $config = $config
+            ? $this->writable($site, [...$this->modules($site, $usage, $notes), ...$this->medias($site, $usage)], $notes)
+            : [];
         $rows = $this->mediaPivotRows($site, $usage, $notes);
         $blocks = $this->convertBlocks($site, false);
         if (is_null($blocks)) {
@@ -223,7 +229,8 @@ class Upgrade
     {
         $changes = [];
 
-        $stored = (new StoredReferencesCheck)->keys($site)['medias'] ?? [];
+        // Every row is read: a reference past the site's `limit` decides it too
+        $stored = (new StoredReferencesCheck)->locations($site, 'medias');
         if (count($stored) > 0 && $site->config('site.medias.reference_key', 'media') !== 'medias') {
             $changes[] = new ConfigChange(
                 'medias.reference_key',
