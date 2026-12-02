@@ -60,6 +60,22 @@ final class BlocksInventory
     public array $keptKeys = [];
 
     /**
+     * The values of the data of `keptKeys`, by key, by id.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $keptValues = [];
+
+    /**
+     * The blocks converted before whose object doesn't hold the `id`, `type` or `handle` of
+     * their data that differs from their row's: a conversion of an earlier alpha replaced
+     * them. The key the conversion keeps each value under now, by key, by id.
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $lostKeys = [];
+
+    /**
      * The references of blocks to one of their own parents, as `block://1 blocks → block://1`.
      *
      * @var array<string, true>
@@ -274,14 +290,34 @@ final class BlocksInventory
     }
 
     /**
-     * The blocks not converted yet whose data has an `id`, a `type` or a `handle` that
-     * differs from their row's: the key the conversion keeps each value under, by key, by id.
+     * The blocks that the conversion reaches, not converted yet, whose data has an `id`, a
+     * `type` or a `handle` that differs from their row's: the key the conversion keeps each
+     * value under, by key, by id. An orphan block, or one that only a record the conversion
+     * doesn't read links, is left out: the conversion doesn't write it.
      *
      * @return array<int, array<string, string>>
      */
     public function conflicts(): array
     {
-        return array_diff_key($this->keptKeys, $this->converted);
+        return array_filter(
+            array_diff_key($this->keptKeys, $this->converted),
+            fn (int $id) => isset($this->lists[$id]),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * The blocks converted before whose object lost an `id`, a `type` or a `handle` of their
+     * data that differs from their row's (`lostKeys`), by id.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function lostKeys(): array
+    {
+        $lost = $this->lostKeys;
+        ksort($lost);
+
+        return $lost;
     }
 
     /**
@@ -376,6 +412,7 @@ final class BlocksInventory
                 $kept = Upgrade::keptKeys($id, $row->type ?? null, $row->handle ?? null, $data);
                 if (count($kept) > 0) {
                     $this->keptKeys[$id] = $kept;
+                    $this->keptValues[$id] = array_intersect_key($data, $kept);
                 }
                 $type = Upgrade::blockType($row->type ?? null);
                 $children = [];
@@ -665,6 +702,7 @@ final class BlocksInventory
                 if (is_int($converted) || (is_string($converted) && ctype_digit($converted))) {
                     $this->converted[(int) $converted] = true;
                     $this->occurrences[(int) $converted][] = $location.self::CONVERTED;
+                    $this->readKept((int) $converted, $item);
                 }
                 $nested = 0;
                 foreach (Upgrade::nestedLists($item, $blocksList) as $path => $nestedList) {
@@ -689,6 +727,21 @@ final class BlocksInventory
         }
 
         return $depth;
+    }
+
+    /**
+     * Notes the values of a block's data that its object converted before doesn't hold under
+     * the key the conversion keeps them under: an earlier alpha replaced them with its row's.
+     *
+     * @param  array<array-key, mixed>  $object
+     */
+    private function readKept(int $id, array $object): void
+    {
+        foreach ($this->keptKeys[$id] ?? [] as $key => $under) {
+            if (! array_key_exists($under, $object) || $object[$under] !== ($this->keptValues[$id][$key] ?? null)) {
+                $this->lostKeys[$id][$key] = $under;
+            }
+        }
     }
 
     /**

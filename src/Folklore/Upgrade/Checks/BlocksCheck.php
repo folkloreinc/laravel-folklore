@@ -122,6 +122,22 @@ class BlocksCheck implements Check
     }
 
     /**
+     * The blocks and the keys their values are kept under, as `block://12: id → legacy_id`.
+     *
+     * @param  array<int, array<string, string>>  $kept
+     * @return list<string>
+     */
+    private static function keptLocations(array $kept): array
+    {
+        $locations = [];
+        foreach (array_slice($kept, 0, BlocksInventory::SAMPLE, true) as $id => $keys) {
+            $locations[] = "block://{$id}: ".implode(', ', array_map(fn (string $key, string $under) => "{$key} → {$under}", array_keys($keys), $keys));
+        }
+
+        return $locations;
+    }
+
+    /**
      * The rows of `blocks` whose data has an `id`, a `type` or a `handle` that differs from
      * the row's: the conversion keeps these values under another key.
      *
@@ -129,10 +145,7 @@ class BlocksCheck implements Check
      */
     public static function conflicts(array $conflicts): Finding
     {
-        $locations = [];
-        foreach (array_slice($conflicts, 0, BlocksInventory::SAMPLE, true) as $id => $kept) {
-            $locations[] = "block://{$id}: ".implode(', ', array_map(fn (string $key, string $under) => "{$key} → {$under}", array_keys($kept), $kept));
-        }
+        $locations = self::keptLocations($conflicts);
 
         return Finding::todo(
             count($conflicts).' rows of `blocks` have an `id`, a `type` or a `handle` in their data that differs from the row\'s: the conversion sets these keys from the row, and keeps the values of the data under another key.',
@@ -149,6 +162,15 @@ class BlocksCheck implements Check
      */
     protected function lost(BlocksInventory $inventory): iterable
     {
+        $lostKeys = $inventory->lostKeys();
+        if (count($lostKeys) > 0) {
+            yield Finding::todo(
+                count($lostKeys).' blocks converted by an earlier alpha lost the `id`, `type` or `handle` of their data that differed from their row\'s: the conversion set them from the row. The values are still in the `data` of their row of `blocks`, and are lost when it is dropped.',
+                'Before dropping `blocks`, copy each value from the row\'s `data` into the block\'s object in the JSON of its records, under the key given (`block://12: id → legacy_id`), and declare that key in the `blockSchema()` of its type; or drop them if the site doesn\'t need them.',
+                self::keptLocations($lostKeys),
+            );
+        }
+
         if (count($inventory->unreadable) > 0) {
             yield self::unreadable(array_keys($inventory->unreadable));
         }
