@@ -11,6 +11,7 @@ use Folklore\Upgrade\Checks\StoredReferencesCheck;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder;
 use Throwable;
 
 /**
@@ -133,6 +134,15 @@ final class BlocksInventory
      * @var array<string, int>
      */
     public array $morphRows = [];
+
+    /**
+     * The rows of other tables whose morph type can't be resolved, a class that doesn't
+     * exist any more (a block model the site removed, say), and whose morph id is the id of
+     * a row of `blocks`, by `table.column type`: they may link blocks, to check by hand.
+     *
+     * @var array<string, int>
+     */
+    public array $unresolvedMorphRows = [];
 
     /**
      * @param  list<BlockOwner>  $blockOwners  The models that hold blocks.
@@ -298,12 +308,12 @@ final class BlocksInventory
     /**
      * Whether `blocks` and `blocks_pivot` can be dropped: no JSON of the models that hold
      * blocks or of the site's other models references them, at any key, no other table links
-     * rows to them, and every block of `blocks_pivot` that exists is in the JSON of its owner,
+     * rows to them (or may link them, through a type that can't be resolved), and every block of `blocks_pivot` that exists is in the JSON of its owner,
      * unless its owners don't exist any more.
      */
     public function droppable(): bool
     {
-        if ($this->hasReferences() || ! $this->covered() || count($this->morphRows) > 0) {
+        if ($this->hasReferences() || ! $this->covered() || count($this->morphRows) > 0 || count($this->unresolvedMorphRows) > 0) {
             return false;
         }
         foreach ($this->owners as $id => $owners) {
@@ -519,7 +529,10 @@ final class BlocksInventory
     }
 
     /**
-     * The rows of other tables than `blocks_pivot` whose morph type is a block's model.
+     * The rows of other tables than `blocks_pivot` whose morph type is a block's model: the
+     * morph alias of `Folklore\Models\Block`, a subclass of it, or a model whose table is
+     * `blocks`. The rows whose type can't be resolved, and whose morph id is the id of a row
+     * of `blocks`, are listed apart.
      */
     private function readMorphRows(Connection $connection): void
     {
@@ -532,12 +545,13 @@ final class BlocksInventory
         } catch (Throwable) {
             return;
         }
-        $types = [Relation::getMorphAlias(Block::class)];
+        $known = [Relation::getMorphAlias(Block::class) => true];
         foreach ($this->pivot as $type => $owner) {
-            if ($owner['table'] === 'blocks' && ! in_array($type, $types, true)) {
-                $types[] = $type;
+            if ($owner['table'] === 'blocks') {
+                $known[$type] = true;
             }
         }
+        $kinds = [];
         foreach ($tables as $table) {
             if (in_array($table, ['blocks', 'blocks_pivot'], true)) {
                 continue;
@@ -548,14 +562,65 @@ final class BlocksInventory
                 continue;
             }
             foreach ($columns as $column) {
-                if (! str_ends_with($column, '_type') || ! in_array(substr($column, 0, -5).'_id', $columns, true)) {
+                $idColumn = substr($column, 0, -5).'_id';
+                if (! str_ends_with($column, '_type') || ! in_array($idColumn, $columns, true)) {
                     continue;
                 }
-                $count = $connection->table($table)->whereIn($column, $types)->count();
+                try {
+                    $types = $connection->table($table)->whereNotNull($column)->distinct()->pluck($column);
+                } catch (Throwable) {
+                    continue;
+                }
+                $count = 0;
+                foreach ($types as $type) {
+                    $type = self::string($type);
+                    $kind = $kinds[$type] ??= isset($known[$type]) ? 'block' : self::morphKind($type);
+                    if ($kind === 'block') {
+                        $count += $connection->table($table)->where($column, $type)->count();
+                    } elseif ($kind === 'unresolved') {
+                        $linked = $this->rowsLinkingBlocks($connection, $table, $column, $idColumn, $type);
+                        if ($linked > 0) {
+                            $this->unresolvedMorphRows["{$table}.{$column} {$type}"] = $linked;
+                        }
+                    }
+                }
                 if ($count > 0) {
                     $this->morphRows["{$table}.{$column}"] = $count;
                 }
             }
+        }
+        ksort($this->unresolvedMorphRows);
+    }
+
+    /**
+     * Whether a morph type is a block's model (`block`), a type that can't be resolved
+     * (`unresolved`: no model of the morph map, and no class), or something else (`other`).
+     */
+    private static function morphKind(string $type): string
+    {
+        $class = Relation::getMorphedModel($type) ?? $type;
+        if (! class_exists($class)) {
+            return 'unresolved';
+        }
+        if (is_a($class, Block::class, true)) {
+            return 'block';
+        }
+
+        return BlockOwner::morphTable($type) === 'blocks' ? 'block' : 'other';
+    }
+
+    /**
+     * The rows of a type that can't be resolved whose morph id is the id of a row of `blocks`:
+     * the others can't link a block that still exists. Every row of the type when the ids
+     * can't be compared.
+     */
+    private function rowsLinkingBlocks(Connection $connection, string $table, string $column, string $idColumn, string $type): int
+    {
+        $rows = $connection->table($table)->where($column, $type);
+        try {
+            return (clone $rows)->whereIn($idColumn, fn (Builder $query) => $query->select('id')->from('blocks'))->count();
+        } catch (Throwable) {
+            return $rows->count();
         }
     }
 

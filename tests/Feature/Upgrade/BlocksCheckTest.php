@@ -7,6 +7,7 @@ use Folklore\Tests\Feature\Pages\Fixtures\Article;
 use Folklore\Tests\Feature\Pages\Fixtures\BrokenSchema;
 use Folklore\Tests\Feature\Pages\Fixtures\Project;
 use Folklore\Tests\Feature\Pages\Fixtures\TextBlock;
+use Folklore\Tests\Feature\Upgrade\Fixtures\SiteBlock;
 use Folklore\Upgrade\Checks\BlocksCheck;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Severity;
@@ -169,6 +170,54 @@ class BlocksCheckTest extends BlocksPerModelTestCase
         DB::table('blocks_pivot')->insert(['block_id' => $only, 'blockable_type' => Project::class, 'blockable_id' => $ids['project']]);
 
         $this->assertFalse($this->hasFinding($this->check(), 'can be dropped'));
+    }
+
+    /**
+     * The table of `medias_pivot`, with the prefix of laravel-mediatheque 2.
+     */
+    private function mediasPivot(): string
+    {
+        return config('mediatheque.table_prefix', 'mediatheque_').'medias_pivot';
+    }
+
+    public function test_the_rows_of_a_removed_block_model_in_other_tables_keep_the_tables()
+    {
+        $ids = $this->legacySite();
+        DB::table('blocks_pivot')->where('blockable_type', 'App\\Models\\Other')->delete();
+        (new Upgrade)->convertBlocks($this->site(), true);
+        $this->assertTrue($this->hasFinding($this->check(), 'can be dropped'));
+
+        // The media of a block of the site's own block model, removed before the conversion,
+        // and of a removed model whose rows link no row of `blocks`
+        DB::table($this->mediasPivot())->insert([
+            ['media_id' => $ids['media'], 'morphable_type' => 'App\\Models\\Block', 'morphable_id' => $ids['blocks']['text'], 'handle' => 'image', 'order' => 0],
+            ['media_id' => $ids['media'], 'morphable_type' => 'App\\Models\\Gone', 'morphable_id' => 9999, 'handle' => 'image', 'order' => 0],
+        ]);
+
+        $findings = $this->check();
+
+        $this->assertFalse($this->hasFinding($findings, 'can be dropped'));
+        $unresolved = $this->finding($findings, 'through morph types that can\'t be resolved');
+        $this->assertSame(Severity::Todo, $unresolved->severity);
+        $this->assertSame([$this->mediasPivot().'.morphable_type App\\Models\\Block: 1 rows'], $unresolved->locations);
+        $this->assertFalse($this->hasFinding($findings, 'Other tables link rows to blocks:'));
+    }
+
+    public function test_the_rows_of_a_subclass_of_the_block_model_in_other_tables_are_reported()
+    {
+        $ids = $this->legacySite();
+        DB::table($this->mediasPivot())->insert([
+            'media_id' => $ids['media'],
+            'morphable_type' => SiteBlock::class,
+            'morphable_id' => $ids['blocks']['text'],
+            'handle' => 'image',
+            'order' => 0,
+        ]);
+
+        $findings = $this->check();
+
+        $this->assertSame([$this->mediasPivot().'.morphable_type: 1 rows'], $this->finding($findings, 'Other tables link rows to blocks')->locations);
+        $this->assertFalse($this->hasFinding($findings, 'through morph types that can\'t be resolved'));
     }
 
     public function test_a_schema_that_cant_be_read_is_breaking()

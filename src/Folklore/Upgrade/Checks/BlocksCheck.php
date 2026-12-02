@@ -152,6 +152,14 @@ class BlocksCheck implements Check
                 array_map(fn (string $column, int $count) => "{$column}: {$count} rows", array_keys($inventory->morphRows), $inventory->morphRows),
             );
         }
+
+        if (count($inventory->unresolvedMorphRows) > 0) {
+            yield Finding::todo(
+                'Other tables link rows to ids of `blocks` through morph types that can\'t be resolved: they may link blocks, which are not moved to the blocks\' owners.',
+                'These types are no model of the morph map and no class: a block model the site removed, say. Check them by hand, and move the rows that link blocks to the owner before dropping `blocks`; restoring the class, or mapping the type with `Relation::morphMap()`, resolves it.',
+                array_map(fn (string $column, int $count) => "{$column}: {$count} rows", array_keys($inventory->unresolvedMorphRows), $inventory->unresolvedMorphRows),
+            );
+        }
     }
 
     /**
