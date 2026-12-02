@@ -123,9 +123,9 @@ class StoredReferencesCheck implements Check
 
     /**
      * The keys of the references stored in the JSON attributes of the site's models, each
-     * with the models and attributes that hold them (`App\Models\Page::data`). The
-     * attributes that can't be read are left out, and so are the strings at the paths
-     * that an attribute cast with `JsonDataCast` doesn't declare.
+     * with the models and attributes that hold them (`App\Models\Page::data`), in the
+     * site's `limit` of rows. The attributes that can't be read are left out, and so are
+     * the strings at the paths that an attribute cast with `JsonDataCast` doesn't declare.
      *
      * @return array<string, list<string>>
      */
@@ -149,6 +149,42 @@ class StoredReferencesCheck implements Check
         }
 
         return array_map(fn (array $locations) => array_values(array_unique($locations)), $keys);
+    }
+
+    /**
+     * The models and attributes (`App\Models\Page::data`) whose stored JSON holds a
+     * reference of a key, read from every row, whatever the site's `limit`: the decisions
+     * of `folklore:upgrade` don't rest on a sample. An attribute is read until its first
+     * reference of the key, in chunks of `Upgrade::CHUNK` rows. The attributes that can't
+     * be read are left out, and so are the strings at the paths that an attribute cast
+     * with `JsonDataCast` doesn't declare.
+     *
+     * @return list<string>
+     */
+    public function locations(Site $site, string $key): array
+    {
+        $locations = [];
+        foreach ($site->models() as $class) {
+            $model = new $class;
+            foreach ($this->jsonAttributes($model) as $attribute => $cast) {
+                try {
+                    foreach (self::storedValues($model, $attribute, 0) as $value) {
+                        $declared = [];
+                        $undeclared = [];
+                        $this->collectValue($model, $attribute, $cast !== null, $value, $declared, $undeclared);
+                        if (count(array_filter($declared, fn (array $keys) => isset($keys[$key]))) > 0) {
+                            $locations[] = "{$class}::{$attribute}";
+
+                            break;
+                        }
+                    }
+                } catch (Throwable) {
+                    continue;
+                }
+            }
+        }
+
+        return array_values(array_unique($locations));
     }
 
     /**
@@ -454,18 +490,7 @@ class StoredReferencesCheck implements Check
         $undeclared = [];
         $declares = false;
         foreach (self::storedValues($model, $attribute, $limit) as $value) {
-            $declaredPaths = null;
-            if ($cast) {
-                $patterns = [];
-                foreach (JsonData::referencePaths($model, $attribute, $value) as $entry) {
-                    array_push($patterns, ...$entry['paths']);
-                }
-                $declares = $declares || count($patterns) > 0;
-                // The concrete paths of the value that the patterns match, as laravel-json-data
-                // matches them: the form of the patterns is its own
-                $declaredPaths = array_fill_keys(array_map(strval(...), Paths::matching($patterns, $value)), true);
-            }
-            $this->collect($value, '', '', $declaredPaths, $declared, $undeclared);
+            $declares = $this->collectValue($model, $attribute, $cast, $value, $declared, $undeclared) || $declares;
         }
         ksort($declared);
         ksort($undeclared);
@@ -478,6 +503,34 @@ class StoredReferencesCheck implements Check
         }
 
         return ['declared' => $declared, 'undeclared' => $paths, 'declares' => $declares];
+    }
+
+    /**
+     * Collects the references of one stored value (`collect()`), at the paths that the
+     * cast declares for it when the attribute is cast with `JsonDataCast`, and returns
+     * whether it declares any.
+     *
+     * @param  array<mixed>  $value
+     * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $declared
+     * @param  array<string, array<string, array{count: int, identifiers: list<string>}>>  $undeclared
+     */
+    protected function collectValue(Model $model, string $attribute, bool $cast, array $value, array &$declared, array &$undeclared): bool
+    {
+        $declaredPaths = null;
+        $declares = false;
+        if ($cast) {
+            $patterns = [];
+            foreach (JsonData::referencePaths($model, $attribute, $value) as $entry) {
+                array_push($patterns, ...$entry['paths']);
+            }
+            $declares = count($patterns) > 0;
+            // The concrete paths of the value that the patterns match, as laravel-json-data
+            // matches them: the form of the patterns is its own
+            $declaredPaths = array_fill_keys(array_map(strval(...), Paths::matching($patterns, $value)), true);
+        }
+        $this->collect($value, '', '', $declaredPaths, $declared, $undeclared);
+
+        return $declares;
     }
 
     /**

@@ -28,7 +28,8 @@ use RuntimeException;
  * modules and media reference key in `config/site.php`, and replaces the rows of
  * `medias_pivot` that 1.x wrote without a handle for JSON data with rows under the
  * `json` handle, and converts the blocks of `blocks` into the JSON of the models that hold
- * them; `--dry-run` says what it would do. `--schemas` converts the 1.x JSON
+ * them; `--dry-run` says what it would do, and `--data-only` leaves `config/site.php`, for
+ * the databases of the site's environments. `--schemas` converts the 1.x JSON
  * declarations of the site's models to `jsonDataSchema()`, instead.
  */
 class UpgradeCommand extends Command
@@ -48,6 +49,7 @@ class UpgradeCommand extends Command
     protected $signature = 'folklore:upgrade
         {--check : Report what changes in 2.0, without writing anything}
         {--dry-run : Say what the upgrade would change, without writing anything}
+        {--data-only : Upgrade the data only (medias_pivot and blocks), without writing config/site.php}
         {--schemas : Convert the 1.x JSON declarations of the models to jsonDataSchema(), instead of the upgrade}
         {--force : Upgrade in production without asking}
         {--copy-shared-blocks : Convert the blocks referenced more than once, copying them into each record}
@@ -65,6 +67,12 @@ class UpgradeCommand extends Command
 
     public function handle(UpgradeCheck $upgradeCheck, Upgrade $upgrade, Repository $config, ConnectionResolverInterface $db): int
     {
+        if ($this->option('data-only') && ($this->option('check') || $this->option('schemas'))) {
+            $this->components->error('--data-only upgrades the data: it can\'t be combined with '.($this->option('check') ? '--check' : '--schemas').'.');
+
+            return self::FAILURE;
+        }
+
         $site = $this->site($config, $db);
 
         if ($this->option('schemas') && ! $this->option('check')) {
@@ -93,19 +101,20 @@ class UpgradeCommand extends Command
     protected function upgrade(Upgrade $upgrade, Site $site): int
     {
         $dryRun = (bool) $this->option('dry-run');
+        $dataOnly = (bool) $this->option('data-only');
         try {
-            $plan = $upgrade->plan($site);
+            $plan = $upgrade->plan($site, ! $dataOnly);
         } catch (InvalidBlockSchema $e) {
             // The blocks of the model would be left out: nothing is written
             $this->components->error('Nothing was upgraded: '.$e->getMessage());
 
             return self::FAILURE;
         }
-        $this->printPlan($plan, $dryRun);
+        $this->printPlan($plan, $dryRun, $dataOnly);
 
         if ($dryRun || $plan->isEmpty()) {
             $this->newLine();
-            $this->line($plan->isEmpty() ? '<options=bold>Nothing to change.</>' : '<options=bold>Dry run: nothing was written.</> Run `folklore:upgrade` to apply it.');
+            $this->line($plan->isEmpty() ? '<options=bold>Nothing to change.</>' : '<options=bold>Dry run: nothing was written.</> Run `folklore:upgrade'.($dataOnly ? ' --data-only' : '').'` to apply it.');
 
             return self::SUCCESS;
         }
@@ -160,7 +169,7 @@ class UpgradeCommand extends Command
                 }
             }
         }
-        if ($this->laravel->configurationIsCached()) {
+        if (count($plan->config) > 0 && $this->laravel->configurationIsCached()) {
             $this->components->warn('The configuration is cached: run `php artisan config:cache` again for config/site.php to apply.');
         }
 
@@ -223,11 +232,13 @@ class UpgradeCommand extends Command
         return self::SUCCESS;
     }
 
-    protected function printPlan(UpgradePlan $plan, bool $dryRun): void
+    protected function printPlan(UpgradePlan $plan, bool $dryRun, bool $dataOnly = false): void
     {
         $this->newLine();
         $this->line('<options=bold>config/site.php</>');
-        if (count($plan->config) === 0) {
+        if ($dataOnly) {
+            $this->line('  Left as it is (--data-only).');
+        } elseif (count($plan->config) === 0) {
             $this->line('  Nothing to set.');
         }
         foreach ($plan->config as $change) {
