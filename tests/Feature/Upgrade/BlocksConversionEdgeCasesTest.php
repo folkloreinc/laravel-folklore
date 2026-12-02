@@ -323,6 +323,44 @@ class BlocksConversionEdgeCasesTest extends BlocksPerModelTestCase
         $this->assertSame([], (new Upgrade)->convertBlocks($this->site(), false)?->conflicts);
     }
 
+    public function test_only_the_blocks_that_the_conversion_reaches_are_reported_for_their_id_type_or_handle()
+    {
+        $reached = $this->block('video', ['id' => 'reached']);
+        // An orphan: no row in `blocks_pivot`, no reference
+        $this->block('video', ['id' => 'orphan']);
+        $unread = $this->block('video', ['id' => 'unread']);
+        DB::table('block_articles')->insert(['data' => json_encode(['blocks' => ['block://'.$reached]])]);
+        // A block that only `blocks_pivot` links, to an owner whose JSON the conversion doesn't read
+        DB::table('blocks_pivot')->insert(['block_id' => $unread, 'blockable_type' => 'App\\Models\\Other', 'blockable_id' => 1]);
+
+        $finding = $this->finding($this->check(), 'differs from the row\'s');
+        $this->assertSame(["block://{$reached}: id → legacy_id"], $finding->locations);
+        $this->assertStringStartsWith('1 rows of `blocks`', $finding->message);
+
+        $this->assertSame([$reached => ['id' => 'legacy_id']], (new Upgrade)->convertBlocks($this->site(), false)?->conflicts);
+
+        // Once it is converted, the orphan's and the other owner's data leave no finding
+        (new Upgrade)->convertBlocks($this->site(), true);
+        $this->assertFalse($this->hasFinding($this->check(), 'differs from the row\'s'));
+    }
+
+    public function test_the_values_that_an_earlier_conversion_replaced_are_reported_until_they_are_restored()
+    {
+        $video = $this->block('video', ['id' => 'dQw4w9WgXcQ', 'url' => 'https://example.com/video']);
+        $same = $this->block('quote', ['quote' => 'Same']);
+        // Converted by an alpha that set the id from the row, and dropped the data's own
+        $object = ['id' => (string) $video, 'type' => 'video', 'url' => 'https://example.com/video'];
+        $id = DB::table('block_articles')->insertGetId(['data' => json_encode(['blocks' => [$object, ['id' => (string) $same, 'type' => 'quote', 'quote' => 'Same']]])]);
+
+        $finding = $this->finding($this->check(), 'converted by an earlier alpha lost');
+        $this->assertSame(Severity::Todo, $finding->severity);
+        $this->assertSame(["block://{$video}: id → legacy_id"], $finding->locations);
+
+        // Restored under the key the conversion keeps it under
+        DB::table('block_articles')->where('id', $id)->update(['data' => json_encode(['blocks' => [[...$object, 'legacy_id' => 'dQw4w9WgXcQ']]])]);
+        $this->assertFalse($this->hasFinding($this->check(), 'converted by an earlier alpha lost'));
+    }
+
     public function test_a_reference_to_a_parent_block_is_counted_apart()
     {
         $stack = $this->block('stack');
