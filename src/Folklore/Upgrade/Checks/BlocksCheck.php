@@ -16,7 +16,8 @@ use Throwable;
  * in the JSON of the records that hold them (decisions/0009, 0023, 0026), and
  * `folklore:upgrade` converts those of the pages and of the models that declare blocks.
  * It details what the conversion covers and what it can't: the rows of `blocks_pivot` by
- * owner type, the orphans, the broken references, the shared blocks, the depth and the types.
+ * owner type, the orphans, the broken references, the shared blocks, the data whose `id`,
+ * `type` or `handle` differs from its row's, the depth and the types.
  * It also reports the deprecated `site.pages.blocks`, and the schemas that can't be read.
  */
 class BlocksCheck implements Check
@@ -80,6 +81,10 @@ class BlocksCheck implements Check
         yield from $this->uncovered($inventory);
         yield from $this->broken($inventory);
         yield from $this->shared($inventory);
+        $conflicts = $inventory->conflicts();
+        if (count($conflicts) > 0) {
+            yield self::conflicts($conflicts);
+        }
         yield from $this->depths($inventory);
         yield from $this->types($site, $inventory);
         yield from $this->lost($inventory);
@@ -117,6 +122,39 @@ class BlocksCheck implements Check
     }
 
     /**
+     * The blocks and the keys their values are kept under, as `block://12: id → legacy_id`.
+     *
+     * @param  array<int, array<string, string>>  $kept
+     * @return list<string>
+     */
+    private static function keptLocations(array $kept): array
+    {
+        $locations = [];
+        foreach (array_slice($kept, 0, BlocksInventory::SAMPLE, true) as $id => $keys) {
+            $locations[] = "block://{$id}: ".implode(', ', array_map(fn (string $key, string $under) => "{$key} → {$under}", array_keys($keys), $keys));
+        }
+
+        return $locations;
+    }
+
+    /**
+     * The rows of `blocks` whose data has an `id`, a `type` or a `handle` that differs from
+     * the row's: the conversion keeps these values under another key.
+     *
+     * @param  array<int, array<string, string>>  $conflicts  The key each value is kept under, by key, by id (`Upgrade::keptKeys()`).
+     */
+    public static function conflicts(array $conflicts): Finding
+    {
+        $locations = self::keptLocations($conflicts);
+
+        return Finding::todo(
+            count($conflicts).' rows of `blocks` have an `id`, a `type` or a `handle` in their data that differs from the row\'s: the conversion sets these keys from the row, and keeps the values of the data under another key.',
+            'Declare these keys in the `blockSchema()` of the blocks\' types, and read them where the site read the data\'s own `id`, `type` or `handle`; or rename the keys in the data of `blocks` before converting.',
+            $locations,
+        );
+    }
+
+    /**
      * The rows of `blocks` that can't be read, the references to a parent, the orphans and the
      * other tables linked to blocks.
      *
@@ -124,6 +162,15 @@ class BlocksCheck implements Check
      */
     protected function lost(BlocksInventory $inventory): iterable
     {
+        $lostKeys = $inventory->lostKeys();
+        if (count($lostKeys) > 0) {
+            yield Finding::todo(
+                count($lostKeys).' blocks converted by an earlier alpha lost the `id`, `type` or `handle` of their data that differed from their row\'s: the conversion set them from the row. The values are still in the `data` of their row of `blocks`, and are lost when it is dropped.',
+                'Before dropping `blocks`, copy each value from the row\'s `data` into the block\'s object in the JSON of its records, under the key given (`block://12: id → legacy_id`), and declare that key in the `blockSchema()` of its type; or drop them if the site doesn\'t need them.',
+                self::keptLocations($lostKeys),
+            );
+        }
+
         if (count($inventory->unreadable) > 0) {
             yield self::unreadable(array_keys($inventory->unreadable));
         }
@@ -150,6 +197,14 @@ class BlocksCheck implements Check
                 'Other tables link rows to blocks: they are not moved to the blocks\' owners.',
                 'The media of `medias_pivot` that a block\'s data references are synced to its owner by the conversion. Move the others to the owner, through a relation of its model, before dropping `blocks`.',
                 array_map(fn (string $column, int $count) => "{$column}: {$count} rows", array_keys($inventory->morphRows), $inventory->morphRows),
+            );
+        }
+
+        if (count($inventory->unresolvedMorphRows) > 0) {
+            yield Finding::todo(
+                'Other tables link rows to ids of `blocks` through morph types that can\'t be resolved: they may link blocks, which are not moved to the blocks\' owners.',
+                'These types are no model of the morph map and no class: a block model the site removed, say. Check them by hand, and move the rows that link blocks to the owner before dropping `blocks`; restoring the class, or mapping the type with `Relation::morphMap()`, resolves it.',
+                array_map(fn (string $column, int $count) => "{$column}: {$count} rows", array_keys($inventory->unresolvedMorphRows), $inventory->unresolvedMorphRows),
             );
         }
     }

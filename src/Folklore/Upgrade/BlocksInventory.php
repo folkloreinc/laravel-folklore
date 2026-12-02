@@ -11,6 +11,7 @@ use Folklore\Upgrade\Checks\StoredReferencesCheck;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder;
 use Throwable;
 
 /**
@@ -49,6 +50,30 @@ final class BlocksInventory
      * @var array<int, true>
      */
     public array $unreadable = [];
+
+    /**
+     * The rows of `blocks` whose data has an `id`, a `type` or a `handle` that differs from
+     * the row's: the key each value is kept under, by key, by id (`Upgrade::keptKeys()`).
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $keptKeys = [];
+
+    /**
+     * The values of the data of `keptKeys`, by key, by id.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $keptValues = [];
+
+    /**
+     * The blocks converted before whose object doesn't hold the `id`, `type` or `handle` of
+     * their data that differs from their row's: a conversion of an earlier alpha replaced
+     * them. The key the conversion keeps each value under now, by key, by id.
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $lostKeys = [];
 
     /**
      * The references of blocks to one of their own parents, as `block://1 blocks → block://1`.
@@ -133,6 +158,15 @@ final class BlocksInventory
      * @var array<string, int>
      */
     public array $morphRows = [];
+
+    /**
+     * The rows of other tables whose morph type can't be resolved, a class that doesn't
+     * exist any more (a block model the site removed, say), and whose morph id is the id of
+     * a row of `blocks`, by `table.column type`: they may link blocks, to check by hand.
+     *
+     * @var array<string, int>
+     */
+    public array $unresolvedMorphRows = [];
 
     /**
      * @param  list<BlockOwner>  $blockOwners  The models that hold blocks.
@@ -256,6 +290,37 @@ final class BlocksInventory
     }
 
     /**
+     * The blocks that the conversion reaches, not converted yet, whose data has an `id`, a
+     * `type` or a `handle` that differs from their row's: the key the conversion keeps each
+     * value under, by key, by id. An orphan block, or one that only a record the conversion
+     * doesn't read links, is left out: the conversion doesn't write it.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function conflicts(): array
+    {
+        return array_filter(
+            array_diff_key($this->keptKeys, $this->converted),
+            fn (int $id) => isset($this->lists[$id]),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * The blocks converted before whose object lost an `id`, a `type` or a `handle` of their
+     * data that differs from their row's (`lostKeys`), by id.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function lostKeys(): array
+    {
+        $lost = $this->lostKeys;
+        ksort($lost);
+
+        return $lost;
+    }
+
+    /**
      * The types of the blocks that the paths reach, with how many blocks, the keys of their
      * data, and the paths that reach them, as `Model attribute.path`.
      *
@@ -298,12 +363,12 @@ final class BlocksInventory
     /**
      * Whether `blocks` and `blocks_pivot` can be dropped: no JSON of the models that hold
      * blocks or of the site's other models references them, at any key, no other table links
-     * rows to them, and every block of `blocks_pivot` that exists is in the JSON of its owner,
+     * rows to them (or may link them, through a type that can't be resolved), and every block of `blocks_pivot` that exists is in the JSON of its owner,
      * unless its owners don't exist any more.
      */
     public function droppable(): bool
     {
-        if ($this->hasReferences() || ! $this->covered() || count($this->morphRows) > 0) {
+        if ($this->hasReferences() || ! $this->covered() || count($this->morphRows) > 0 || count($this->unresolvedMorphRows) > 0) {
             return false;
         }
         foreach ($this->owners as $id => $owners) {
@@ -335,7 +400,8 @@ final class BlocksInventory
      */
     private function readBlocks(Connection $connection): void
     {
-        $connection->table('blocks')->select(['id', 'type', 'data'])->orderBy('id')->lazyById(Upgrade::CHUNK)
+        $columns = $connection->getSchemaBuilder()->hasColumn('blocks', 'handle') ? ['id', 'type', 'handle', 'data'] : ['id', 'type', 'data'];
+        $connection->table('blocks')->select($columns)->orderBy('id')->lazyById(Upgrade::CHUNK)
             ->each(function (object $row) {
                 $id = self::int($row->id ?? null);
                 $data = Upgrade::blockData($row->data ?? null);
@@ -343,8 +409,12 @@ final class BlocksInventory
                     $this->unreadable[$id] = true;
                     $data = [];
                 }
-                $type = $row->type ?? null;
-                $type = is_string($type) && $type !== '' ? $type : 'block';
+                $kept = Upgrade::keptKeys($id, $row->type ?? null, $row->handle ?? null, $data);
+                if (count($kept) > 0) {
+                    $this->keptKeys[$id] = $kept;
+                    $this->keptValues[$id] = array_intersect_key($data, $kept);
+                }
+                $type = Upgrade::blockType($row->type ?? null);
                 $children = [];
                 $rest = $data;
                 foreach (is_null($this->list) ? ['blocks' => null] : Upgrade::nestedLists(['type' => $type], $this->list) as $path => $nested) {
@@ -519,7 +589,10 @@ final class BlocksInventory
     }
 
     /**
-     * The rows of other tables than `blocks_pivot` whose morph type is a block's model.
+     * The rows of other tables than `blocks_pivot` whose morph type is a block's model: the
+     * morph alias of `Folklore\Models\Block`, a subclass of it, or a model whose table is
+     * `blocks`. The rows whose type can't be resolved, and whose morph id is the id of a row
+     * of `blocks`, are listed apart.
      */
     private function readMorphRows(Connection $connection): void
     {
@@ -532,12 +605,13 @@ final class BlocksInventory
         } catch (Throwable) {
             return;
         }
-        $types = [Relation::getMorphAlias(Block::class)];
+        $known = [Relation::getMorphAlias(Block::class) => true];
         foreach ($this->pivot as $type => $owner) {
-            if ($owner['table'] === 'blocks' && ! in_array($type, $types, true)) {
-                $types[] = $type;
+            if ($owner['table'] === 'blocks') {
+                $known[$type] = true;
             }
         }
+        $kinds = [];
         foreach ($tables as $table) {
             if (in_array($table, ['blocks', 'blocks_pivot'], true)) {
                 continue;
@@ -548,14 +622,65 @@ final class BlocksInventory
                 continue;
             }
             foreach ($columns as $column) {
-                if (! str_ends_with($column, '_type') || ! in_array(substr($column, 0, -5).'_id', $columns, true)) {
+                $idColumn = substr($column, 0, -5).'_id';
+                if (! str_ends_with($column, '_type') || ! in_array($idColumn, $columns, true)) {
                     continue;
                 }
-                $count = $connection->table($table)->whereIn($column, $types)->count();
+                try {
+                    $types = $connection->table($table)->whereNotNull($column)->distinct()->pluck($column);
+                } catch (Throwable) {
+                    continue;
+                }
+                $count = 0;
+                foreach ($types as $type) {
+                    $type = self::string($type);
+                    $kind = $kinds[$type] ??= isset($known[$type]) ? 'block' : self::morphKind($type);
+                    if ($kind === 'block') {
+                        $count += $connection->table($table)->where($column, $type)->count();
+                    } elseif ($kind === 'unresolved') {
+                        $linked = $this->rowsLinkingBlocks($connection, $table, $column, $idColumn, $type);
+                        if ($linked > 0) {
+                            $this->unresolvedMorphRows["{$table}.{$column} {$type}"] = $linked;
+                        }
+                    }
+                }
                 if ($count > 0) {
                     $this->morphRows["{$table}.{$column}"] = $count;
                 }
             }
+        }
+        ksort($this->unresolvedMorphRows);
+    }
+
+    /**
+     * Whether a morph type is a block's model (`block`), a type that can't be resolved
+     * (`unresolved`: no model of the morph map, and no class), or something else (`other`).
+     */
+    private static function morphKind(string $type): string
+    {
+        $class = Relation::getMorphedModel($type) ?? $type;
+        if (! class_exists($class)) {
+            return 'unresolved';
+        }
+        if (is_a($class, Block::class, true)) {
+            return 'block';
+        }
+
+        return BlockOwner::morphTable($type) === 'blocks' ? 'block' : 'other';
+    }
+
+    /**
+     * The rows of a type that can't be resolved whose morph id is the id of a row of `blocks`:
+     * the others can't link a block that still exists. Every row of the type when the ids
+     * can't be compared.
+     */
+    private function rowsLinkingBlocks(Connection $connection, string $table, string $column, string $idColumn, string $type): int
+    {
+        $rows = $connection->table($table)->where($column, $type);
+        try {
+            return (clone $rows)->whereIn($idColumn, fn (Builder $query) => $query->select('id')->from('blocks'))->count();
+        } catch (Throwable) {
+            return $rows->count();
         }
     }
 
@@ -577,6 +702,7 @@ final class BlocksInventory
                 if (is_int($converted) || (is_string($converted) && ctype_digit($converted))) {
                     $this->converted[(int) $converted] = true;
                     $this->occurrences[(int) $converted][] = $location.self::CONVERTED;
+                    $this->readKept((int) $converted, $item);
                 }
                 $nested = 0;
                 foreach (Upgrade::nestedLists($item, $blocksList) as $path => $nestedList) {
@@ -601,6 +727,21 @@ final class BlocksInventory
         }
 
         return $depth;
+    }
+
+    /**
+     * Notes the values of a block's data that its object converted before doesn't hold under
+     * the key the conversion keeps them under: an earlier alpha replaced them with its row's.
+     *
+     * @param  array<array-key, mixed>  $object
+     */
+    private function readKept(int $id, array $object): void
+    {
+        foreach ($this->keptKeys[$id] ?? [] as $key => $under) {
+            if (! array_key_exists($under, $object) || $object[$under] !== ($this->keptValues[$id][$key] ?? null)) {
+                $this->lostKeys[$id][$key] = $under;
+            }
+        }
     }
 
     /**

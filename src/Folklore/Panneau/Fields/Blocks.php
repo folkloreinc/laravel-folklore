@@ -37,9 +37,10 @@ use Panneau\Resources\ResourceRegistry;
  * isn't offered.
  *
  * Blocks are read from the item's `blocks()` (`HasBlocks`, or an entity with that method), from
- * Folklore's block entities or models, or from arrays. Saved blocks keep their id, so that a repository that stores them as
- * rows (`blocks_pivot`) updates them rather than creating new ones: an id is kept only if it
- * is one of the blocks that the item has where the field is, once in a save. The field can be
+ * Folklore's block entities or models, or from arrays. Saved blocks keep their id, so that a block
+ * keeps its identity across saves (the pages repository stores it in the page's JSON,
+ * docs/decisions/0023): an id is kept only if it is one of the blocks that the item has where
+ * the field is, once in a save. The field can be
  * in a group or a repeater (`sections.*.blocks`): the ids are those of the item's blocks at
  * that path (#198).
  */

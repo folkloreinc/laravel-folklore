@@ -7,6 +7,7 @@ use Folklore\ServiceProvider;
 use Folklore\Tests\Feature\Upgrade\Fixtures\LegacyArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\MediaArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\PlainMediaArticle;
+use Folklore\Tests\Feature\Upgrade\Fixtures\UnreadableMediaArticle;
 use Folklore\Tests\TestCase;
 use Folklore\Upgrade\ConfigChange;
 use Folklore\Upgrade\ConfigFile;
@@ -81,6 +82,46 @@ class UpgradeTest extends TestCase
         $change = $this->change((new Upgrade)->plan($this->siteOf([LegacyArticle::class])), 'medias.reference_key');
         $this->assertSame('medias', $change->value);
         $this->assertSame([LegacyArticle::class.'::data'], $change->locations);
+    }
+
+    public function test_it_reads_every_row_to_set_the_medias_reference_key()
+    {
+        $this->seedArticles();
+        $reference = DB::table('upgrade_legacy_articles')->value('data');
+        DB::table('upgrade_legacy_articles')->update(['data' => json_encode(['title' => 'One'])]);
+        DB::table('upgrade_legacy_articles')->insert(['data' => json_encode(['title' => 'Two'])]);
+        DB::table('upgrade_legacy_articles')->insert(['data' => $reference]);
+        $site = new Site($this->site, $this->app['config'], $this->app['db'], Site::PATHS, [LegacyArticle::class], 2);
+
+        $change = $this->change((new Upgrade)->plan($site), 'medias.reference_key');
+
+        $this->assertSame('medias', $change->value);
+        $this->assertSame([LegacyArticle::class.'::data'], $change->locations);
+    }
+
+    public function test_rows_that_cant_be_read_are_skipped_and_noted_when_the_medias_reference_key_is_decided()
+    {
+        $this->seedArticles();
+        $reference = DB::table('upgrade_media_articles')->value('data');
+        DB::table('upgrade_media_articles')->update(['data' => json_encode(['broken' => true])]);
+        $site = $this->siteOf([UnreadableMediaArticle::class]);
+
+        // Only a row that can't be read: the key isn't set, and the plan says why
+        $plan = (new Upgrade)->plan($site);
+        $this->assertNotContains('medias.reference_key', $this->keys($plan));
+        $note = null;
+        foreach ($plan->notes as $finding) {
+            if (str_contains($finding->message, 'could not be read to look for `medias://` references')) {
+                $note = $finding;
+            }
+        }
+        $this->assertNotNull($note);
+        $this->assertSame([UnreadableMediaArticle::class.'::data: 1 rows, The declarations of this row are broken.'], $note->locations);
+
+        // A reference after it is still found
+        DB::table('upgrade_media_articles')->insert(['data' => $reference]);
+        $change = $this->change((new Upgrade)->plan($site), 'medias.reference_key');
+        $this->assertSame([UnreadableMediaArticle::class.'::data'], $change->locations);
     }
 
     public function test_it_keeps_the_1x_urls_of_image_sizes_without_a_2x_image_route()
@@ -236,6 +277,59 @@ class UpgradeTest extends TestCase
         $this->artisan('folklore:upgrade', ['--model' => [MediaArticle::class, LegacyArticle::class]])
             ->expectsOutputToContain('Nothing to change.')
             ->assertExitCode(0);
+    }
+
+    public function test_the_data_only_option_upgrades_the_data_and_leaves_the_config_file()
+    {
+        [$article, $media] = $this->seedArticles();
+        $this->attach($article, [[$media[0], null]]);
+        $this->app->setBasePath($this->site);
+        $models = ['--model' => [MediaArticle::class, LegacyArticle::class]];
+
+        $this->artisan('folklore:upgrade', ['--data-only' => true, '--dry-run' => true, ...$models])
+            ->expectsOutputToContain('Left as it is (--data-only).')
+            ->expectsOutputToContain('Would remove 1 rows without a handle of 1 rows of `'.MediaArticle::class.'`')
+            ->expectsOutputToContain('Run `folklore:upgrade --data-only` to apply it.')
+            ->doesntExpectOutputToContain('Would set')
+            ->assertExitCode(0);
+
+        $this->artisan('folklore:upgrade', ['--data-only' => true, ...$models])
+            ->expectsOutputToContain('Removed 1 rows of `medias_pivot` without a handle, whose media are synced under the `json` handle.')
+            ->doesntExpectOutputToContain('Wrote')
+            ->assertExitCode(0);
+
+        $this->assertFileDoesNotExist($this->site.'/config/site.php');
+        $this->assertEqualsCanonicalizing([[$media[0]->getKey(), 'json'], [$media[1]->getKey(), 'json']], $this->pivot($article->medias()->getTable(), $article));
+
+        $this->artisan('folklore:upgrade', ['--data-only' => true, ...$models])
+            ->expectsOutputToContain('Nothing to change.')
+            ->assertExitCode(0);
+    }
+
+    public function test_the_data_only_option_leaves_a_config_file_that_differs()
+    {
+        $code = "<?php\n\nreturn [\n    'modules' => [\n        'medias' => false,\n    ],\n];\n";
+        file_put_contents($this->site.'/config/site.php', $code);
+        $this->app->setBasePath($this->site);
+        $this->artisan('folklore:upgrade', ['--dry-run' => true])
+            ->expectsOutputToContain('Would set modules.medias → true')
+            ->assertExitCode(0);
+
+        $this->artisan('folklore:upgrade', ['--data-only' => true])->assertExitCode(0);
+
+        $this->assertSame($code, file_get_contents($this->site.'/config/site.php'));
+    }
+
+    public function test_the_data_only_option_refuses_check_and_schemas()
+    {
+        $this->app->setBasePath($this->site);
+
+        $this->artisan('folklore:upgrade', ['--data-only' => true, '--check' => true])
+            ->expectsOutputToContain("--data-only upgrades the data: it can't be combined with --check.")
+            ->assertExitCode(1);
+        $this->artisan('folklore:upgrade', ['--data-only' => true, '--schemas' => true])
+            ->expectsOutputToContain("--data-only upgrades the data: it can't be combined with --schemas.")
+            ->assertExitCode(1);
     }
 
     /**

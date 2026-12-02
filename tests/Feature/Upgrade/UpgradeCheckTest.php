@@ -510,11 +510,40 @@ class UpgradeCheckTest extends TestCase
     {
         $this->seedReferences();
 
-        $media = $this->finding($this->check(new StoredReferencesCheck, [LegacyArticle::class]), 'None of the 1 `media://` identifiers');
+        $media = $this->finding($this->check(new StoredReferencesCheck, [LegacyArticle::class]), 'The 1 `media://` identifiers read are integers');
 
         $this->assertSame(Severity::Breaking, $media->severity);
-        $this->assertStringContainsString('They look like ids.', $media->message);
-        $this->assertStringContainsString('--from=media --to=medias', (string) $media->fix);
+        $this->assertStringContainsString('which look like ids', $media->message);
+        $this->assertSame('No model casts their columns with `JsonDataCast`: rewrite them to uids with the mediatheque (2.0.0-alpha.19 or later): `php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data --reference-key=media`. `--reference-key=media` leaves the `medias://` references as they are, which the site reads by id.', $media->fix);
+    }
+
+    public function test_media_references_by_id_break_beside_references_by_uid()
+    {
+        // #227: a rewrite that stopped partway leaves ids beside uids of existing media
+        [$one, $two] = $this->media(['One', 'Two']);
+        $this->legacyArticles(['media://'.$one->getKey(), 'media://'.$two->uid]);
+
+        $findings = $this->check(new StoredReferencesCheck, [LegacyArticle::class]);
+
+        $ids = $this->finding($findings, '1 of the 2 `media://` identifiers read are integers');
+        $this->assertSame(Severity::Breaking, $ids->severity);
+        $this->assertStringContainsString('which look like ids', $ids->message);
+        $this->assertSame([LegacyArticle::class.'::data'], $ids->locations);
+        $this->assertNull($this->finding($findings, 'match nothing', required: false));
+        $this->assertNull($this->finding($findings, 'None of the', required: false));
+    }
+
+    public function test_references_to_deleted_media_are_reported_apart_from_the_ids()
+    {
+        [$one, $two] = $this->media(['One', 'Two']);
+        $this->legacyArticles(['media://'.$one->getKey(), 'media://'.$two->uid, 'media://deleted-media-uid']);
+
+        $findings = $this->check(new StoredReferencesCheck, [LegacyArticle::class]);
+
+        $this->assertSame(Severity::Breaking, $this->finding($findings, '1 of the 3 `media://` identifiers read are integers')->severity);
+        $deleted = $this->finding($findings, '1 of the 2 `media://` identifiers read that aren\'t integers match nothing in `'.Media::class.'` by `uid`: references to deleted rows');
+        $this->assertSame(Severity::Info, $deleted->severity);
+        $this->assertSame([LegacyArticle::class.'::data'], $deleted->locations);
     }
 
     public function test_media_references_by_id_break_before_the_mediatheque_is_upgraded()
@@ -539,7 +568,7 @@ class UpgradeCheckTest extends TestCase
         $this->assertStringContainsString('`php artisan mediatheque:install --upgrade`, `php artisan migrate`, `php artisan mediatheque:upgrade`', (string) $upgrade->fix);
         $ids = $this->finding($findings, 'The 1 `media://` identifiers read are integers');
         $this->assertSame(Severity::Breaking, $ids->severity);
-        $this->assertStringContainsString('--from=media --to=medias', (string) $ids->fix);
+        $this->assertStringContainsString('`php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data --reference-key=media`', (string) $ids->fix);
         $this->assertSame([LegacyArticle::class.'::data'], $ids->locations);
         $this->assertNull($this->finding($findings, 'could not be looked up in `'.Media::class.'`: ', required: false));
     }
@@ -670,12 +699,31 @@ class UpgradeCheckTest extends TestCase
         $findings = $this->check(new StoredReferencesCheck, [DocumentArticle::class]);
 
         // Only the identifier at the declared path is counted
-        $byId = $this->finding($findings, 'None of the 1 `media://` identifiers read match');
+        $byId = $this->finding($findings, 'The 1 `media://` identifiers read are integers');
         $this->assertSame(Severity::Breaking, $byId->severity);
-        $this->assertStringContainsString('They look like ids.', $byId->message);
-        $this->assertStringContainsString('--from=media --to=medias', (string) $byId->fix);
+        $this->assertStringContainsString('which look like ids', $byId->message);
+        $this->assertSame('Rewrite them to uids once the mediatheque is upgraded: `php artisan json-data:rewrite-references --from=media --from-column=id --to=media`.', $byId->fix);
         $this->assertSame([DocumentArticle::class.'::data'], $byId->locations);
         $this->assertSame(['data.document.medias.*.src → media:// (2)'], $this->finding($findings, 'at paths it doesn\'t declare')->locations);
+    }
+
+    public function test_media_references_by_id_get_the_rewrite_of_each_kind_of_column()
+    {
+        // #231: `json-data:rewrite-references` reads the columns cast with `JsonDataCast`
+        // only, and `mediatheque:upgrade --references` refuses them
+        [$media] = $this->documentArticles(fn (Media $media) => ['thumbnail' => 'media://'.$media->getKey()]);
+        $this->legacyArticles(['media://'.$media->getKey()]);
+
+        $byId = $this->finding($this->check(new StoredReferencesCheck, [DocumentArticle::class, LegacyArticle::class]), 'The 1 `media://` identifiers read are integers');
+
+        $this->assertSame(Severity::Breaking, $byId->severity);
+        $this->assertSame(
+            'In the columns cast with `JsonDataCast`, rewrite them to uids once the mediatheque is upgraded: `php artisan json-data:rewrite-references --from=media --from-column=id --to=media`.'
+            .' In the columns no model casts with `JsonDataCast`, rewrite them to uids with the mediatheque (2.0.0-alpha.19 or later): `php artisan mediatheque:upgrade --references=upgrade_legacy_articles.data --reference-key=media`.'
+            .' `--reference-key=media` leaves the `medias://` references as they are, which the site reads by id.',
+            $byId->fix,
+        );
+        $this->assertSame([DocumentArticle::class.'::data', LegacyArticle::class.'::data'], $byId->locations);
     }
 
     public function test_the_rewrite_of_references_leaves_the_strings_at_undeclared_paths()
@@ -842,6 +890,24 @@ class UpgradeCheckTest extends TestCase
         $this->artisan('folklore:upgrade', ['--check' => true, '--path' => [self::SITE.'/missing'], '--model' => [BrokenModel::class, Site::class]])
             ->expectsOutputToContain("doesn't load, and is skipped")
             ->expectsOutputToContain('is not an Eloquent model, and is skipped');
+    }
+
+    /**
+     * The mediatheque's tables, with a media for each name.
+     *
+     * @param  list<string>  $names
+     * @return list<Media>
+     */
+    private function media(array $names): array
+    {
+        $this->migrateMediatheque();
+
+        return array_map(function (string $name) {
+            $media = new Media;
+            $media->forceFill(['type' => 'image', 'name' => $name, 'status' => 'ready', 'visibility' => 'public'])->save();
+
+            return $media;
+        }, $names);
     }
 
     /**

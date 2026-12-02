@@ -54,11 +54,17 @@ class Upgrade
      */
     public const CHUNK = 500;
 
-    public function plan(Site $site): UpgradePlan
+    /**
+     * What the upgrade changes in the site. Without `$config`, only its data: the config
+     * part isn't read, and the plan sets nothing in `config/site.php` (`--data-only`).
+     */
+    public function plan(Site $site, bool $config = true): UpgradePlan
     {
         $notes = [];
         $usage = ModuleUsage::of($site);
-        $config = $this->writable($site, [...$this->modules($site, $usage, $notes), ...$this->medias($site, $usage)], $notes);
+        $config = $config
+            ? $this->writable($site, [...$this->modules($site, $usage, $notes), ...$this->medias($site, $usage, $notes)], $notes)
+            : [];
         $rows = $this->mediaPivotRows($site, $usage, $notes);
         $blocks = $this->convertBlocks($site, false);
         if (is_null($blocks)) {
@@ -78,6 +84,9 @@ class Upgrade
             }
             if (count($blocks->unreadable) > 0) {
                 $notes[] = BlocksCheck::unreadable($blocks->unreadable);
+            }
+            if (count($blocks->conflicts) > 0) {
+                $notes[] = BlocksCheck::conflicts($blocks->conflicts);
             }
             if (count($blocks->shared) > 0) {
                 $notes[] = Finding::breaking(
@@ -217,14 +226,32 @@ class Upgrade
      * URLs of image sizes for a site that serves its images at 1.x URLs only.
      *
      * @param  array<string, list<string>>  $usage  `ModuleUsage::of()`
+     * @param  list<Finding>  $notes
      * @return list<ConfigChange>
      */
-    protected function medias(Site $site, array $usage = []): array
+    protected function medias(Site $site, array $usage = [], array &$notes = []): array
     {
         $changes = [];
 
-        $stored = (new StoredReferencesCheck)->keys($site)['medias'] ?? [];
-        if (count($stored) > 0 && $site->config('site.medias.reference_key', 'media') !== 'medias') {
+        // Every row is read: a reference past the site's `limit` decides it too
+        $unreadable = [];
+        $stored = (new StoredReferencesCheck)->locations($site, 'medias', $unreadable);
+        $keyed = $site->config('site.medias.reference_key', 'media') === 'medias';
+        if (count($stored) === 0 && ! $keyed && count($unreadable) > 0) {
+            // The rows that can't be read may hold `medias://` references
+            $notes[] = Finding::todo(
+                'Rows of JSON columns could not be read to look for `medias://` references: `medias.reference_key` is decided without them.',
+                'Fix these rows, or their model\'s declarations, and run `folklore:upgrade` again; if they store `medias://` references, set `site.medias.reference_key` to `medias` yourself.',
+                array_map(
+                    fn (string $location, array $read) => $read['rows'] > 0
+                        ? "{$location}: {$read['rows']} rows, {$read['error']}"
+                        : "{$location}: {$read['error']}",
+                    array_keys($unreadable),
+                    $unreadable,
+                ),
+            );
+        }
+        if (count($stored) > 0 && ! $keyed) {
             $changes[] = new ConfigChange(
                 'medias.reference_key',
                 'medias',
@@ -316,7 +343,9 @@ class Upgrade
      * model and the site's models whose schema declares `Json::blocks()`. Each `block://`
      * or `blocks://` reference at their paths, at every level, where the schema of each type
      * declares blocks, becomes the block's object, from its row of `blocks` (its id, as a
-     * string, its type, its handle and its data), and a page's `parent://` becomes `page://`.
+     * string, its type, its handle and its data, where an `id`, a `type` or a `handle` that
+     * differs from the row's is kept under `legacy_id`, `legacy_type` or `legacy_handle`,
+     * `keptKeys()`), and a page's `parent://` becomes `page://`.
      * Soft-deleted records are converted too. Then the relations of each record are synced:
      * the media of its blocks, under the `json` handle. A record's JSON and its relations are
      * written in one transaction, and a record whose relations aren't synced, as when an
@@ -346,7 +375,7 @@ class Upgrade
         $connection = self::blocksConnection($site, $owners);
         $withBlocks = $connection->getSchemaBuilder()->hasTable('blocks');
         $conversions = [];
-        $found = ['copies' => [], 'pending' => [], 'unreadable' => []];
+        $found = ['copies' => [], 'pending' => [], 'unreadable' => [], 'conflicts' => []];
         $tables = ['blocks'];
         foreach ($owners as $owner) {
             $model = new $owner->model;
@@ -386,6 +415,7 @@ class Upgrade
         }
         $unreadable = array_keys($found['unreadable']);
         sort($unreadable);
+        ksort($found['conflicts']);
 
         return new BlocksConversion(
             ($pages ?? $conversions[0])->model,
@@ -400,6 +430,7 @@ class Upgrade
             array_filter($found['copies'], fn (int $count, int $id) => $count > 1 && isset($found['pending'][$id]), ARRAY_FILTER_USE_BOTH),
             array_sum(array_map(fn (ModelBlocksConversion $conversion) => $conversion->circular(), $conversions)),
             $unreadable,
+            $found['conflicts'],
         );
     }
 
@@ -426,7 +457,7 @@ class Upgrade
     /**
      * Converts the blocks of one model, in its raw rows, deleted ones included.
      *
-     * @param  array{copies: array<int, int>, pending: array<int, true>, unreadable: array<int, true>}  $found  How many times each block is in a record, converted before or now, the blocks referenced, and the blocks whose data can't be read, by id.
+     * @param  array{copies: array<int, int>, pending: array<int, true>, unreadable: array<int, true>, conflicts: array<int, array<string, string>>}  $found  How many times each block is in a record, converted before or now, the blocks referenced, the blocks whose data can't be read, and the keys of their data kept under another key (`keptKeys()`), by id.
      */
     protected function convertModelBlocks(BlockOwner $owner, ConnectionInterface $connection, bool $withBlocks, bool $write, array &$found): ModelBlocksConversion
     {
@@ -451,7 +482,7 @@ class Upgrade
             foreach ($rows as $row) {
                 // What the record holds, kept only when it is converted
                 $recordCounts = array_fill_keys(array_keys($owner->fullPaths()), $empty);
-                $record = ['copies' => [], 'pending' => [], 'unreadable' => []];
+                $record = ['copies' => [], 'pending' => [], 'unreadable' => [], 'conflicts' => []];
                 $updates = [];
                 $rewrittenParent = false;
                 foreach ($owner->paths as $attribute => $paths) {
@@ -497,6 +528,7 @@ class Upgrade
                     $found['copies'][$id] = ($found['copies'][$id] ?? 0) + $count;
                 }
                 $found['pending'] += $record['pending'];
+                $found['conflicts'] += $record['conflicts'];
                 $parents += $rewrittenParent ? 1 : 0;
                 $records += count($updates) > 0 ? 1 : 0;
 
@@ -547,7 +579,7 @@ class Upgrade
      * @param  array<array-key, mixed>  $items
      * @param  list<int>  $ancestors
      * @param  array{blocks: int, missing: int, circular: int}  $counts
-     * @param  array{copies: array<int, int>, pending: array<int, true>, unreadable: array<int, true>}  $record
+     * @param  array{copies: array<int, int>, pending: array<int, true>, unreadable: array<int, true>, conflicts: array<int, array<string, string>>}  $record
      * @return list<mixed>
      */
     protected function inlineBlocks(ConnectionInterface $connection, array $items, BlocksType $list, array $ancestors, array &$counts, array &$record, bool &$changed): array
@@ -592,13 +624,12 @@ class Upgrade
                 continue;
             }
             $changed = true;
-            unset($data['id'], $data['type'], $data['handle']);
-            $type = $row->type ?? null;
-            $block = ['id' => (string) $id, 'type' => is_string($type) && $type !== '' ? $type : 'block'];
-            if (is_string($row->handle ?? null) && $row->handle !== '') {
-                $block['handle'] = $row->handle;
+            $kept = self::keptKeys($id, $row->type ?? null, $row->handle ?? null, $data);
+            if (count($kept) > 0) {
+                $record['conflicts'][$id] = $kept;
             }
-            $block = $this->inlineNested($connection, [...$block, ...$data], $list, [...$ancestors, $id], $counts, $record, $changed);
+            $block = self::blockObject($id, $row->type ?? null, $row->handle ?? null, $data);
+            $block = $this->inlineNested($connection, $block, $list, [...$ancestors, $id], $counts, $record, $changed);
             $counts['blocks']++;
             $record['copies'][$id] = ($record['copies'][$id] ?? 0) + 1;
             $record['pending'][$id] = true;
@@ -609,6 +640,70 @@ class Upgrade
     }
 
     /**
+     * The object of a block from its row of `blocks`: its id, as a string, its type (`block`
+     * without one) and its handle, from the row, then its data. A value of `id`, `type` or
+     * `handle` in the data that differs from the row's is kept under another key
+     * (`keptKeys()`) rather than lost.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
+    public static function blockObject(int $id, mixed $type, mixed $handle, array $data): array
+    {
+        $block = ['id' => (string) $id, 'type' => self::blockType($type)];
+        if (is_string($handle) && $handle !== '') {
+            $block['handle'] = $handle;
+        }
+        foreach (self::keptKeys($id, $type, $handle, $data) as $key => $under) {
+            $data[$under] = $data[$key];
+        }
+        unset($data['id'], $data['type'], $data['handle']);
+
+        return [...$block, ...$data];
+    }
+
+    /**
+     * The keys of a block's data whose value the conversion would replace with a different
+     * one from its row (`id`, `type`, `handle`), with the key each value is kept under:
+     * `legacy_id`, `legacy_type` or `legacy_handle`, or with a suffix (`legacy_id_2`, …)
+     * when the data already has that key. A value that is null or empty, or equal to the
+     * row's (`"12"` for the id 12), is not kept.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return array<string, string>
+     */
+    public static function keptKeys(int $id, mixed $type, mixed $handle, array $data): array
+    {
+        $row = [
+            'id' => (string) $id,
+            'type' => self::blockType($type),
+            'handle' => is_string($handle) && $handle !== '' ? $handle : null,
+        ];
+        $kept = [];
+        foreach ($row as $key => $value) {
+            $own = $data[$key] ?? null;
+            if (is_null($own) || $own === '' || ((is_string($own) || is_int($own)) && (string) $own === $value)) {
+                continue;
+            }
+            $under = 'legacy_'.$key;
+            for ($suffix = 2; array_key_exists($under, $data); $suffix++) {
+                $under = "legacy_{$key}_{$suffix}";
+            }
+            $kept[$key] = $under;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * The type of a block from its row: `block` without one.
+     */
+    public static function blockType(mixed $type): string
+    {
+        return is_string($type) && $type !== '' ? $type : 'block';
+    }
+
+    /**
      * The blocks of a block converted, at the paths where the schema of its type in the list
      * declares blocks, under any key (`columns.*.items`), or at `blocks` for a type the list
      * doesn't offer.
@@ -616,7 +711,7 @@ class Upgrade
      * @param  array<array-key, mixed>  $block
      * @param  list<int>  $ancestors
      * @param  array{blocks: int, missing: int, circular: int}  $counts
-     * @param  array{copies: array<int, int>, pending: array<int, true>, unreadable: array<int, true>}  $record
+     * @param  array{copies: array<int, int>, pending: array<int, true>, unreadable: array<int, true>, conflicts: array<int, array<string, string>>}  $record
      * @return array<array-key, mixed>
      */
     protected function inlineNested(ConnectionInterface $connection, array $block, BlocksType $list, array $ancestors, array &$counts, array &$record, bool &$changed): array
