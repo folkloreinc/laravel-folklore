@@ -190,6 +190,68 @@ class BlockTypesPerModelTest extends BlocksPerModelTestCase
         $this->assertSame(['title' => 'No blocks'], $data['sections'][1]);
     }
 
+    public function test_the_lists_of_a_variant_of_a_union_are_kept_to_that_variant()
+    {
+        // Under the same key: a list of blocks in one variant, a list of strings in another,
+        // and a list of other blocks in a third
+        $schema = Json::object([
+            'sections' => Json::list(Json::union('type', [
+                'blocks' => Json::object(['items' => Json::blocks()->onlyTypes('quote')]),
+                'tags' => Json::object(['items' => Json::list(Json::string())]),
+                'stacks' => Json::object(['items' => Json::blocks()->onlyTypes('stack')->depth(2)]),
+            ])),
+        ]);
+
+        $paths = BlockPaths::in($schema);
+        $this->assertSame(['sections.*[type=blocks].items', 'sections.*[type=stacks].items'], array_keys($paths));
+        $this->assertSame(['quote'], $paths['sections.*[type=blocks].items']->getTypes());
+        $this->assertSame(['stack'], $paths['sections.*[type=stacks].items']->getTypes());
+
+        $data = [
+            'sections' => [
+                ['type' => 'blocks', 'items' => [['type' => 'quote']]],
+                ['type' => 'tags', 'items' => ['news', 'sports']],
+                ['type' => 'stacks', 'items' => [['type' => 'stack']]],
+                ['items' => ['no type']],
+            ],
+        ];
+        $mapped = [];
+        foreach ($paths as $path => $list) {
+            $data = BlockPaths::map($data, $path, function (array $blocks, string $concrete) use ($list, &$mapped) {
+                $mapped[] = $concrete;
+
+                return array_map(fn (array $block) => [...$block, 'list' => $list->getTypes()], $blocks);
+            });
+        }
+
+        $this->assertSame(['sections.0.items', 'sections.2.items'], $mapped);
+        $this->assertSame([['type' => 'quote', 'list' => ['quote']]], $data['sections'][0]['items']);
+        $this->assertSame(['news', 'sports'], $data['sections'][1]['items']);
+        $this->assertSame([['type' => 'stack', 'list' => ['stack']]], $data['sections'][2]['items']);
+        $this->assertSame(['no type'], $data['sections'][3]['items']);
+    }
+
+    public function test_a_union_at_the_root_or_under_a_property_keeps_its_condition()
+    {
+        $root = Json::union('kind', [
+            'story' => Json::object(['body' => Json::blocks()]),
+            'link' => Json::object(['body' => Json::list(Json::string())]),
+        ]);
+        $this->assertSame(['[kind=story].body'], array_keys(BlockPaths::in($root)));
+        $this->assertSame(['kind' => 'link', 'body' => [1]], BlockPaths::map(['kind' => 'link', 'body' => [1]], '[kind=story].body', fn (array $items) => []));
+        $this->assertSame(['kind' => 'story', 'body' => []], BlockPaths::map(['kind' => 'story', 'body' => [1]], '[kind=story].body', fn (array $items) => []));
+
+        $property = Json::object(['hero' => Json::union('type', [
+            'video' => Json::object(['blocks' => Json::blocks()]),
+            'image' => Json::object(['caption' => Json::string()]),
+        ])]);
+        $this->assertSame(['hero[type=video].blocks'], array_keys(BlockPaths::in($property)));
+        $this->assertSame(
+            ['hero' => ['type' => 'image', 'blocks' => [1]]],
+            BlockPaths::map(['hero' => ['type' => 'image', 'blocks' => [1]]], 'hero[type=video].blocks', fn (array $items) => []),
+        );
+    }
+
     public function test_the_page_schema_offers_all_the_types()
     {
         $this->assertSame(['text', 'stack', 'quote'], $this->variants((new Page)->jsonDataSchema('data')?->getProperty('blocks')));
