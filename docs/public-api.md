@@ -12,8 +12,8 @@ Categories: **PUBLIC** (semver-covered API that sites implement, extend, call, b
 
 | Category | Files |
 |---|---|
-| PUBLIC | 145 |
-| INTERNAL | 94 |
+| PUBLIC | 147 |
+| INTERNAL | 92 |
 | DEPRECATED-1.x | 13 |
 | REMOVE | 17 |
 | **Total** | **269** |
@@ -166,7 +166,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Pages/BlockRegistry.php` | PUBLIC | yes | Docs tell sites to call `app(BlockRegistry::class)->toEntities()` / `listSchema()` (upgrade.md:279-286, decisions/0026). Singleton (ServiceProvider.php:253); no doc extends it. |
 | `Pages/BlocksType.php` | PUBLIC | yes | Decided (Q1): public and `final`, its constructor and plumbing methods `@internal`. Returned by `Json::blocks()`; json-data.md tells sites to call `onlyTypes()`, `exceptTypes()`, `depth()`. |
 | `Pages/BlockLevel.php` | PUBLIC | already final | Decided (Q1): public, its constructor and `exceeded()` `@internal`. Parameter of `DeclaresBlockSchema::blockSchema()`; sites call `$level->blocks()`. |
-| `Pages/BlockPaths.php` | INTERNAL | already final | Decided (Q1). See "Conflicts with the code". |
+| `Pages/BlockPaths.php` | PUBLIC | already final | Decided (Q1): public with `of()` and `map()` only, the rest `@internal`: a site calls them. |
 | `Pages/PageRoutes.php` | PUBLIC | yes | Gives the URLs of pages from `site.pages.routes` (architecture.md:165); static helpers a site may call; nothing extends it. |
 | `Pages/InvalidBlockSchema.php` | PUBLIC | yes | Exception a save can throw through `BlockPaths::of()` (GivesBlockIds), and folklore:upgrade reports (CHANGELOG alpha.18); sites may catch it. |
 | `Pages/PagesModelsDiscovery.php` | INTERNAL | yes | Plumbing: only ServiceProvider.php:232 passes it to `JsonReferencesRewriteCommand::discoverUsing()`. |
@@ -187,7 +187,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | Class (`src/Folklore/…`) | Proposed | final? | Reason |
 |---|---|---|---|
 | `Panneau/PanneauServiceProvider.php` | INTERNAL | yes | Registered only by ServiceProvider.php:149 when the module is on; sites don't register or extend it. |
-| `Panneau/EntitiesRepository.php` | INTERNAL | yes (decided; see "Conflicts with the code") | Decided (Q3): `@internal final`; only the adapter's behaviour is documented. `SearchableEntitiesRepository` extends it today. |
+| `Panneau/EntitiesRepository.php` | INTERNAL | yes (decided; see "Conflicts with the code, resolved") | Decided (Q3): `@internal final`; only the adapter's behaviour is documented. `SearchableEntitiesRepository` extends it today. |
 | `Panneau/SearchableEntitiesRepository.php` | INTERNAL | yes | Decided (Q3): `@internal final`, as `EntitiesRepository`. |
 | `Panneau/BlockTypes.php` | PUBLIC | yes | Sites register their block types with `app(BlockTypes::class)->register()` (architecture.md:253, decisions/0022). |
 | `Panneau/AdminLocales.php` | PUBLIC | already final | `AdminLocales::current()` is documented API (CHANGELOG [Unreleased], architecture.md:183); a site's own resource reads it. |
@@ -266,7 +266,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Services/CustomerIo/Campaign.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php; sites get the contract. |
 | `Services/CustomerIo/CampaignAction.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php. |
 | `Services/CustomerIo/CustomerIdentifiers.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php/Delivery. |
-| `Services/CustomerIo/CustomerObject.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php and CustomerIoObject. |
+| `Services/CustomerIo/CustomerObject.php` | PUBLIC | no (1.x) | Decided (Q13): a client site builds it to export objects to Customer.io. |
 | `Services/CustomerIo/Delivery.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php. |
 | `Services/CustomerIo/DeliveryMessage.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php. |
 | `Services/CustomerIo/MessageContent.php` | INTERNAL | no (base of 3 value objects) | Base of DeliveryMessage, CampaignAction, NewsletterContent. |
@@ -485,7 +485,7 @@ Confirmed gone: no class under `src/Folklore/Services/PubSubHubbub`, `Contracts/
 Decided on 2026-12-02. Each Q*n* answers the question of the proposal with the same number; the tables above follow them.
 
 - **The rule.** Public only when the docs or a stub tell a site to use it, or a site uses it; everything else `@internal`. What decisions/0012 removes is removed in 2.0, not deprecated. Applying it to the rows that no question covered moved 12 classes from PUBLIC to INTERNAL (their reason starts with "Guiding rule"): `Composers\Concerns\ComposesRoutes`, the five metadata entities (`Entities\MediaMetadata`, `ImageMetadata`, `VideoMetadata`, `AudioMetadata`, `DocumentMetadata`), `Http\Resources\PaginationResource`, the bound implementations `Services\CustomerIo\Client` and `Services\Google\Drive`, `Maps` and `Places` (sites use their contracts), and `Support\Csv`.
-- **Q1.** `Pages\BlocksType` and `Pages\BlockLevel` are public and `final`; their constructors and plumbing methods are `@internal`. `Pages\BlockPaths` is `@internal`.
+- **Q1.** `Pages\BlocksType` and `Pages\BlockLevel` are public and `final`; their constructors and plumbing methods are `@internal`. `Pages\BlockPaths` is public and `final`, with `of()` and `map()` only (see below).
 - **Q2.** `Repositories\Concerns\ChecksSlugs`, `DuplicatesEntities` and `GivesBlockIds` are public; their helper methods are `@internal`.
 - **Q3.** `Panneau\EntitiesRepository` and `SearchableEntitiesRepository` are `@internal final`; only their behaviour is documented. `docs/architecture.md` is reworded where it suggests that a site registers its own adapter.
 - **Q4.** `Entities\Blocks\Concerns\ReadsBlockData` stays `@internal`; a site's block types read `data()`.
@@ -496,20 +496,25 @@ Decided on 2026-12-02. Each Q*n* answers the question of the proposal with the s
 - **Q9.** `ServiceProvider` keeps its public name and becomes `final`; its `boot*()` and `register*()` methods are `@internal`. Public: `MODULES`, `MAKE_STUBS`, `moduleEnabled()`.
 - **Q10.** `PageSlug::pageUrl()`, `isHome()`, `findPage()` and `Resources\Pages::urlField()` are `@internal`; `url()` is the documented way.
 - **Q11, Q12.** `Contracts\Entities\Contactable` and `Contracts\Services\Google\Places\LocationType` are removed before the release candidate, and `folklore:upgrade --check` reports a site that implements either. `Contact` and `Person` stay: decisions/0012 is amended.
-- **Q13.** The 1.x value objects and plumbing classes are `@internal` now, `final` in 3.0.
+- **Q13.** The 1.x value objects and plumbing classes are `@internal` now, `final` in 3.0, except `Services\CustomerIo\CustomerObject`, which a client site builds (see below).
 - **Q14.** The tests stop subclassing `Upgrade\Checks\RemovedModulesCheck` and `MediasCheck` (`tests/Feature/Upgrade/UpgradeCheckTest.php`), so that they can be `final`.
 - **Q15.** An allow-list test of the public classes (the PUBLIC and DEPRECATED-1.x rows) fails when a class outside it lacks `@internal`. It is also the list for `docs/architecture.md`.
 - **Removals.** The 17 REMOVE files go as listed: organisations (11), the site manager (4), `Contactable` and `LocationType`, with the organisations' migrations and the `roles` table's ([Removed modules](#removed-modules-what-still-ships)). The DEPRECATED-1.x rows stay until 3.0, each with its `@deprecated` tag.
 - **Methods.** As proposed in [Method level](#method-level), with every open choice resolved to `@internal`: `Entities\Image::pendingImage()`, `Models\Page::media()`, `Panneau\Roles\UserRoleStore::modelOf()`, `Pages\BlockRegistry::union()` and `withIds()`.
 
-### Conflicts with the code
+### Conflicts with the code, resolved
 
-Uses found in the sites of the Folklore workspace (2026-12-02) that the decisions above would break. To confirm before the marking lands:
+Uses found in the sites of the Folklore workspace (2026-12-02) that the first decisions would have broken, and how they are resolved:
 
-- **Q3.** A site subclasses `Panneau\EntitiesRepository` for its own adapter (it implements Panneau's `Duplicable` on it). In the package, `SearchableEntitiesRepository` extends `EntitiesRepository`, so `EntitiesRepository` can't be `final` without changing that (an internal base class, or composition).
-- **Q1.** A site calls `Pages\BlockPaths::of()` and `map()`, in that adapter and in a trait of its repositories that saves nested blocks. Under the rule, a class a site uses is public.
-- **Q13.** A site builds `Services\CustomerIo\CustomerObject` (`new CustomerObject([...])`) to export objects to Customer.io.
-- **Upgrade tooling.** A site's own one-off command calls `Upgrade\Upgrade::decodeJson()`. `@internal` stands; the site copies the helper.
+- **Q1, `Pages\BlockPaths`.** urbania.media calls `BlockPaths::of()` and `map()`, in a Panneau adapter and in a trait of its repositories that saves nested blocks. Under the rule, a class a site uses is public: `BlockPaths` is public and `final`, with `of()` and `map()` only; its other methods are `@internal`.
+- **Q13, `Services\CustomerIo\CustomerObject`.** A client site builds it (`new CustomerObject([...])`) to export objects to Customer.io: it is public. The other value objects of the 1.x services stay `@internal`.
+- **Q3, the Panneau adapters.** urbania.media subclasses `Panneau\EntitiesRepository` for its projects only to add the duplication (`duplicate()` and `checkDuplication()` of Panneau's `Duplicable`), using its protected `$repository` and `id()`. The package's adapter has done that since decisions/0027, without subclassing: the repository uses `Repositories\Concerns\DuplicatesEntities` and overrides `prepareDuplicate()`, and the resource declares `duplication()`. So the adapters stay `@internal final`, as decided; `SearchableEntitiesRepository` stops extending `EntitiesRepository` (an `@internal` base, or composition). urbania.media changes a few lines:
+  - its projects repository implements `Folklore\Contracts\Repositories\DuplicatesEntities` with the `Folklore\Repositories\Concerns\DuplicatesEntities` trait, and overrides `prepareDuplicate(Model $copy, Model $source)` to unpublish the copy, take it off the home page and clear its slug columns, as the pages repository does;
+  - the `Projects` resource's `duplication()` returns `Duplication::make()->relations(['pages'])`, so that the copy keeps its sections (the pivot rows); the blocks get new ids from the trait;
+  - `ProjectsRepositoryAdapter` and its registration in `App\Providers\PanneauServiceProvider` are deleted.
+
+  To check on the site when it moves: the slugs unique within the sections, which its adapter got by saving the copy again after its sections were synced.
+- **Upgrade tooling.** urbania.media's own one-off command calls `Upgrade\Upgrade::decodeJson()`. `@internal` stands; the site copies the helper.
 
 ### Coordinated with laravel-panneau
 
