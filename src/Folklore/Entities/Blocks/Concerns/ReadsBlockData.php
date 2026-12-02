@@ -10,6 +10,8 @@ use Illuminate\Container\Container;
 
 /**
  * Reads the values of a block's data, for the standard block types.
+ *
+ * @internal
  */
 trait ReadsBlockData
 {

@@ -12,6 +12,9 @@ use Folklore\Contracts\Services\CustomerIo\Newsletter as NewsletterContract;
 use Folklore\Contracts\Services\CustomerIo\NewsletterContent as NewsletterContentContract;
 use Folklore\Contracts\Services\CustomerIo\TransactionalMessage as TransactionalMessageContract;
 
+/**
+ * @internal
+ */
 class Delivery implements DeliveryContract
 {
     protected $data;

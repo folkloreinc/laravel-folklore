@@ -5,8 +5,10 @@ namespace Folklore\Upgrade;
 /**
  * Which modules a 1.1 site uses, from its code and config: 1.1 booted everything, 2.0
  * boots a module only when `config/site.php` turns it on.
+ *
+ * @internal
  */
-class ModuleUsage
+final class ModuleUsage
 {
     /**
      * The classes, or namespaces when they end with a backslash, whose use means a module.

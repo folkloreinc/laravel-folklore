@@ -13,8 +13,10 @@ use Folklore\Upgrade\Site;
  * provider did for every site: the `routeForReactRouter`, `csv` and `pixel` macros, the
  * Customer.io client, the `repository` auth provider, the PubNub broadcaster, and the
  * commands of the modules, which the site's deployment and build files may run.
+ *
+ * @internal
  */
-class ModulesCheck implements Check
+final class ModulesCheck implements Check
 {
     public function title(): string
     {

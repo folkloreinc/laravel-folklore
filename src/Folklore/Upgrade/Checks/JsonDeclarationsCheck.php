@@ -16,8 +16,10 @@ use Throwable;
  * --schemas` converts to `jsonDataSchema()`: what it converts, with the TODOs it writes,
  * and what it leaves, with why. And the repositories that declare `$jsonAttributeFillable`,
  * which keeps them filling the 1.x way.
+ *
+ * @internal
  */
-class JsonDeclarationsCheck implements Check
+final class JsonDeclarationsCheck implements Check
 {
     public function __construct(protected ?JsonSchemaConverter $converter = null) {}
 

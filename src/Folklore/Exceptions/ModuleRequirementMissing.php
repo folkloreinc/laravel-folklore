@@ -7,7 +7,7 @@ use RuntimeException;
 /**
  * A module is enabled in `config/site.php`, but a package it needs isn't installed.
  */
-class ModuleRequirementMissing extends RuntimeException
+final class ModuleRequirementMissing extends RuntimeException
 {
     public static function for(string $module, string $package): self
     {

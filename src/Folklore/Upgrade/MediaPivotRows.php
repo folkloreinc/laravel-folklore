@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Model;
  * media referenced in the JSON data of a model. 2.0 syncs them under the `json` handle,
  * and leaves the rows without a handle: `folklore:upgrade` syncs the media under the
  * handle, then removes them.
+ *
+ * @internal
  */
 final readonly class MediaPivotRows
 {

@@ -11,6 +11,9 @@ use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
+/**
+ * @internal
+ */
 class PlaceRegion implements Arrayable, Region
 {
     protected $place;

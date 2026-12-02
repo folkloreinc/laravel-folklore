@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\File\File;
  * resolves references through the media model's query, as `Mediatheque::resolveMany()`
  * does, so that they resolve under `Mediatheque::fake()` too.
  */
-class MediaReferences extends ModelReferences
+final class MediaReferences extends ModelReferences
 {
     /**
      * The forms of values that `prepare()` can take: a media model or entity, a `media://`
@@ -60,7 +60,7 @@ class MediaReferences extends ModelReferences
      */
     public static function ingestUsing(?Closure $callback): void
     {
-        static::$ingestUsing = $callback;
+        self::$ingestUsing = $callback;
     }
 
     /**
@@ -71,7 +71,7 @@ class MediaReferences extends ModelReferences
      */
     public static function allowUsing(?Closure $callback): void
     {
-        static::$allowUsing = $callback;
+        self::$allowUsing = $callback;
     }
 
     /**
@@ -216,7 +216,7 @@ class MediaReferences extends ModelReferences
      * A value of a form that isn't accepted: an error under `JsonData::enforceMap()`, and
      * written `null` otherwise, as a value the handler doesn't take.
      */
-    protected function refuse(string $form, ReferenceContext $context): ?Model
+    protected function refuse(string $form, ReferenceContext $context): null
     {
         if (JsonData::enforcesMap()) {
             $path = $context->attribute.(is_null($context->path) ? '' : '.'.$context->path);
@@ -246,11 +246,11 @@ class MediaReferences extends ModelReferences
 
     public function allows(Model $resolved, ReferenceContext $context): bool
     {
-        if (is_null(static::$allowUsing)) {
+        if (is_null(self::$allowUsing)) {
             return true;
         }
 
-        return $resolved instanceof Media && (static::$allowUsing)($resolved, $context->owner);
+        return $resolved instanceof Media && (self::$allowUsing)($resolved, $context->owner);
     }
 
     /**
@@ -290,8 +290,8 @@ class MediaReferences extends ModelReferences
      */
     protected function ingest(UploadedFile|string $source, ReferenceContext $context): ?Model
     {
-        $attributes = ! is_null(static::$ingestUsing) && ! is_null($context->owner)
-            ? (static::$ingestUsing)($context->owner)
+        $attributes = ! is_null(self::$ingestUsing) && ! is_null($context->owner)
+            ? (self::$ingestUsing)($context->owner)
             : [];
         $media = Mediatheque::ingest($source, attributes: $attributes);
 

@@ -10,7 +10,7 @@ namespace Folklore\Pages;
  * `page_with_parent` serves the pages that have a parent at `page`: their slugs are unique
  * across parents (docs/decisions/0022).
  */
-class PageRoutes
+final class PageRoutes
 {
     public const DEFAULTS = [
         'home' => 'home',

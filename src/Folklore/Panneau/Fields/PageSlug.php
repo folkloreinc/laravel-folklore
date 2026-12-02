@@ -90,6 +90,8 @@ class PageSlug extends Slug
      * entity's `url()` gives it, and its parent isn't looked up.
      *
      * @param  array<array-key, mixed>  $values
+     *
+     * @internal
      */
     protected function pageUrl(string $slug, string $locale, array $values): ?string
     {
@@ -107,6 +109,8 @@ class PageSlug extends Slug
      * Whether the form is the home page's: its `handle` is `home`.
      *
      * @param  array<array-key, mixed>  $values
+     *
+     * @internal
      */
     protected function isHome(array $values, ?string $id): bool
     {
@@ -117,6 +121,9 @@ class PageSlug extends Slug
         return $id !== null && $this->findPage($id)?->handle() === 'home';
     }
 
+    /**
+     * @internal
+     */
     protected function findPage(string $id): ?PageContract
     {
         return app()->bound(PagesRepository::class) ? app(PagesRepository::class)->findById($id) : null;

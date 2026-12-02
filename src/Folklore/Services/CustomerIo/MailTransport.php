@@ -8,6 +8,9 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\MessageConverter;
 
+/**
+ * @internal
+ */
 class MailTransport extends AbstractTransport
 {
     /**

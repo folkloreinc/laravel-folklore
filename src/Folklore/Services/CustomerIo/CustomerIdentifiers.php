@@ -4,6 +4,9 @@ namespace Folklore\Services\CustomerIo;
 
 use Folklore\Contracts\Services\CustomerIo\CustomerIdentifiers as CustomerIdentifiersContract;
 
+/**
+ * @internal
+ */
 class CustomerIdentifiers implements CustomerIdentifiersContract
 {
     protected $data;

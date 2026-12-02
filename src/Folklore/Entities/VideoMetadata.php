@@ -4,6 +4,9 @@ namespace Folklore\Entities;
 
 use Folklore\Contracts\Entities\VideoMetadata as VideoMetadataContract;
 
+/**
+ * @internal
+ */
 class VideoMetadata extends MediaMetadata implements VideoMetadataContract
 {
     public function width(): int

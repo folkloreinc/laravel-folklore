@@ -4,6 +4,8 @@ namespace Folklore\Upgrade;
 
 /**
  * What `folklore:upgrade` changes in a site, and what it leaves to do.
+ *
+ * @internal
  */
 final readonly class UpgradePlan
 {

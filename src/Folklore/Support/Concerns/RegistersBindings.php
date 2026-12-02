@@ -2,6 +2,9 @@
 
 namespace Folklore\Support\Concerns;
 
+/**
+ * @internal
+ */
 trait RegistersBindings
 {
     protected function registerBindingsFromConfig($classes, $bindings)

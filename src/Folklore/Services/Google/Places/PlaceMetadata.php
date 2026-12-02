@@ -7,6 +7,9 @@ use Google\Service\MapsPlaces\GoogleMapsPlacesV1Place;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
 
+/**
+ * @internal
+ */
 class PlaceMetadata implements Arrayable, LocationMetadataContract
 {
     protected $data;

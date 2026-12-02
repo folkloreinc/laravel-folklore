@@ -6,7 +6,10 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\InteractsWithTime;
 
-class DaemonRestartCommand extends Command
+/**
+ * @internal
+ */
+final class DaemonRestartCommand extends Command
 {
     use InteractsWithTime;
 

@@ -5,6 +5,9 @@ namespace Folklore\Routing;
 use Folklore\Support\Concerns\AttachToMacroable;
 use Illuminate\Routing\Router;
 
+/**
+ * @internal
+ */
 class UrlGeneratorMixin
 {
     use AttachToMacroable;

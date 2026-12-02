@@ -56,29 +56,42 @@ class Blocks extends Repeater
      * The types given to `types()`. Null: the registry's.
      *
      * @var list<BlockType>|null
+     *
+     * @internal
      */
     protected ?array $givenTypes = null;
 
     /**
      * @var list<string>|null
+     *
+     * @internal
      */
     protected ?array $onlyTypes = null;
 
     /**
      * @var list<string>
+     *
+     * @internal
      */
     protected array $exceptTypes = [];
 
+    /**
+     * @internal
+     */
     protected ?int $maxDepth = null;
 
     /**
      * The level of the field's blocks: 1 for a field of a resource, 2 for a field of one of
      * its blocks…
+     *
+     * @internal
      */
     protected int $level = 1;
 
     /**
      * The `Blocks` field whose block has this field, for a nested field.
+     *
+     * @internal
      */
     protected ?Blocks $parentField = null;
 
@@ -205,6 +218,8 @@ class Blocks extends Repeater
 
     /**
      * A copy of the field for the blocks of a block of another field, one level deeper.
+     *
+     * @internal
      */
     protected function nestedIn(Blocks $parent): static
     {
@@ -543,6 +558,8 @@ class Blocks extends Repeater
      * isn't a list of blocks.
      *
      * @return list<array<array-key, mixed>>|null
+     *
+     * @internal
      */
     protected function blocksOf(mixed $value): ?array
     {

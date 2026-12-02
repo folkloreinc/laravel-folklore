@@ -15,6 +15,9 @@ use Google\Service\MapsPlaces\GoogleMapsPlacesV1SearchTextRequest;
 use Google\Service\MapsPlaces\GoogleMapsPlacesV1SearchTextResponse;
 use GuzzleHttp\Client as HttpClient;
 
+/**
+ * @internal
+ */
 class Places implements ServicesPlacesContract
 {
     protected $client;

@@ -7,6 +7,8 @@ use Folklore\Upgrade\Site;
 
 /**
  * A check of `folklore:upgrade --check`: what a 1.1 site does that changes in 2.0.
+ *
+ * @internal
  */
 interface Check
 {

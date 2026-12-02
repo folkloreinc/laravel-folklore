@@ -40,6 +40,8 @@ trait GivesBlockIds
      *
      * @param  array<array-key, mixed>  $data
      * @return array<array-key, mixed>
+     *
+     * @internal
      */
     protected function withBlockIds(Model $model, array $data): array
     {
@@ -60,6 +62,8 @@ trait GivesBlockIds
      * The lists of the model's blocks, by JSON attribute and path.
      *
      * @return array<string, array<string, BlocksType>>
+     *
+     * @internal
      */
     protected function blockPaths(Model $model): array
     {

@@ -26,6 +26,8 @@ use Rector\Rector\AbstractRector;
  * the media model. `toArray($request)` gets its types, and the entity is called through
  * `entity()`: `$this->files()` → `$this->entity()->files()`, `$this->resource` →
  * `$this->entity()`.
+ *
+ * @internal
  */
 final class MediaResourceSubclassRector extends AbstractRector
 {

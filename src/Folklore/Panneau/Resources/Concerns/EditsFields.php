@@ -96,6 +96,8 @@ trait EditsFields
      * The locales of the admin: the current panel's (`AdminLocales`), or the app's locale.
      *
      * @return list<string>
+     *
+     * @internal
      */
     protected static function adminLocales(): array
     {
@@ -118,6 +120,8 @@ trait EditsFields
 
     /**
      * A translated label of the package (`folklore::panneau.*`).
+     *
+     * @internal
      */
     protected static function trans(string $key): string
     {

@@ -127,6 +127,8 @@ class Media implements HasModel, MediaContract
 
     /**
      * The file of the `main` role: the rendition the media plays.
+     *
+     * @internal
      */
     protected function getMainFile(): ?MediaFileContract
     {

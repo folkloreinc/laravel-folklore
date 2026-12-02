@@ -20,6 +20,8 @@ use Rector\Rector\AbstractRector;
  * repository of the site. The first one is kept next to the second, which wins, when a
  * subclass may read it: unless the repository is final and doesn't read it itself. It
  * is kept, deprecated, until 3.0.
+ *
+ * @internal
  */
 final class JsonAttributeNameRector extends AbstractRector
 {

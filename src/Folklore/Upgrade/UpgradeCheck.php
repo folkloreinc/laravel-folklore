@@ -16,8 +16,10 @@ use Folklore\Upgrade\Checks\StoredReferencesCheck;
 
 /**
  * What `folklore:upgrade --check` reports about a 1.1 site: each check, with its findings.
+ *
+ * @internal
  */
-class UpgradeCheck
+final class UpgradeCheck
 {
     /**
      * @var list<class-string<Check>>

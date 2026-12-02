@@ -4,6 +4,8 @@ namespace Folklore\Upgrade;
 
 /**
  * What `folklore:upgrade` converts in the JSON of one model that holds blocks (docs/decisions/0026).
+ *
+ * @internal
  */
 final readonly class ModelBlocksConversion
 {

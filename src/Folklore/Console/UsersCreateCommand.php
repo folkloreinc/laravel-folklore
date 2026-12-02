@@ -5,7 +5,10 @@ namespace Folklore\Console;
 use Folklore\Contracts\Repositories\Users;
 use Illuminate\Console\Command;
 
-class UsersCreateCommand extends Command
+/**
+ * @internal
+ */
+final class UsersCreateCommand extends Command
 {
     /**
      * The name and signature of the console command.

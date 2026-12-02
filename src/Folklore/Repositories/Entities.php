@@ -263,6 +263,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
     /**
      * The column of the keys that `searchKeys()` returns: the model's Scout key
      * (`getScoutKeyName()`) when it has one, or its key.
+     *
+     * @internal
      */
     protected function getSearchKeyName(): string
     {
@@ -280,6 +282,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      *
      * @param  Builder<TModel>  $builder
      * @param  list<int|string>  $keys
+     *
+     * @internal
      */
     protected function orderBySearchKeys(Builder $builder, string $column, array $keys): void
     {
@@ -506,6 +510,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      *
      * @param  array<string, mixed>  $params
      * @return Builder<TModel>
+     *
+     * @internal
      */
     protected function newQueryInContext(array $params = []): Builder
     {
@@ -517,6 +523,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      *
      * @param  array<mixed>  $params
      * @return Builder<TModel>
+     *
+     * @internal
      */
     protected function newQueryFromParams(array $params): Builder
     {
@@ -531,6 +539,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
     /**
      * The column that holds the public id of the entities: the model's entity key
      * (`HasEntityKey::getEntityKeyName()`), or its key (docs/decisions/0015).
+     *
+     * @internal
      */
     protected function getEntityKeyName(): string
     {
@@ -544,6 +554,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * its sorts.
      *
      * @return array<string, mixed>
+     *
+     * @internal
      */
     protected function getParamsFromQuery(EntitiesQuery $query): array
     {
@@ -566,6 +578,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * in the container), then the global query (`setGlobalQuery()`, `withGlobalQuery()`).
      *
      * @return array<string, mixed>
+     *
+     * @internal
      */
     protected function getContextParams(): array
     {
@@ -582,6 +596,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * Saves the data in a database transaction: a save that fails after the model's
      * `saving` event rolls back what it created, such as the media that a JSON reference
      * ingested (docs/decisions/0013).
+     *
+     * @internal
      */
     protected function saveDataInTransaction(Model $model, mixed $data): void
     {
@@ -657,6 +673,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * Whether one of the model's JSON attributes has a schema (`HasJsonDataSchema`): unless
      * the repository declares `$jsonAttributeFillable`, its JSON attributes are then filled
      * with `JsonData::fill()` (docs/json-data.md, "Repositories").
+     *
+     * @internal
      */
     protected function hasJsonDataSchema(Model $model): bool
     {
@@ -676,6 +694,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * `$jsonAttributes` are given as a whole and merged, as without a schema.
      *
      * @param  array<array-key, mixed>  $data
+     *
+     * @internal
      */
     protected function fillJsonDataSchemas(Model $model, array $data): void
     {
@@ -893,6 +913,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
     /**
      * LIKE is case-insensitive on SQLite and with MySQL's default collations,
      * but case-sensitive on PostgreSQL, which has ILIKE.
+     *
+     * @internal
      */
     protected function caseInsensitiveLikeOperator(): string
     {
@@ -929,6 +951,10 @@ abstract class Entities implements EntitiesContract, QueriesEntities
         return $query;
     }
 
+    /**
+     * @deprecated With `$jsonAttributeName`: list the JSON attributes in `$jsonAttributes`; the
+     * first one is this one. Removed in 3.0.
+     */
     protected function getJsonAttributeName()
     {
         return $this->jsonAttributes[0] ?? $this->jsonAttributeName;
@@ -938,6 +964,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * The JSON attributes that updates merge into.
      *
      * @return list<string>
+     *
+     * @internal
      */
     protected function getJsonAttributes(): array
     {
@@ -949,6 +977,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * keys are merged into the stored value (docs/json-data.md, "Repositories").
      *
      * @return list<string>
+     *
+     * @internal
      */
     protected function getMergedJsonAttributes(): array
     {
@@ -960,6 +990,8 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * value. The references that don't resolve are put back first, so they aren't lost.
      *
      * @param  array<array-key, mixed>  $data
+     *
+     * @internal
      */
     protected function mergeJsonAttributes(Model $model, array $data): void
     {

@@ -7,6 +7,10 @@ use Folklore\Contracts\Entities\HasModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 
+/**
+ * @deprecated Unused by the package, and removed in 3.0: save a relation with Eloquent's own
+ * methods in the repository's `syncRelations()`.
+ */
 trait SyncRelations
 {
     protected function saveItemsToRelation(HasOneOrMany $relation, $items, $key = 'id')

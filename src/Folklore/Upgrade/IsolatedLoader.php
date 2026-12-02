@@ -11,8 +11,10 @@ use Symfony\Component\Process\Process;
  * error in 2.0 that no `catch` stops: an incompatible signature, a missing abstract
  * method, a parent that changed. The child dies instead of the report, and the class is
  * loaded here only once it loaded there.
+ *
+ * @internal
  */
-class IsolatedLoader
+final class IsolatedLoader
 {
     public const MISSING = 'no such class';
 

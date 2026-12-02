@@ -6,6 +6,7 @@ use Folklore\Contracts\Entities\Entity;
 use Folklore\Contracts\Repositories\Entities as EntitiesContract;
 use Folklore\Contracts\Repositories\QueryContextResolver;
 use Folklore\Panneau\EntitiesRepository;
+use Folklore\Panneau\RepositoryAdapter;
 use Folklore\Panneau\SearchableEntitiesRepository;
 use Folklore\Tests\Feature\Repositories\Fixtures\Article;
 use Folklore\Tests\Feature\Repositories\Fixtures\ArticleEntity;
@@ -32,10 +33,10 @@ class EntitiesRepositoryTest extends PanneauTestCase
 {
     private const SCOPE = ['workspace' => 'folklore'];
 
-    private function adapter(): EntitiesRepository
+    private function adapter(): RepositoryAdapter
     {
         $adapter = $this->app->make(RepositoryAdapters::class)->resolve(ArticlesContract::class);
-        $this->assertInstanceOf(EntitiesRepository::class, $adapter);
+        $this->assertInstanceOf(RepositoryAdapter::class, $adapter);
 
         return $adapter;
     }

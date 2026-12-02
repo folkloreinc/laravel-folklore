@@ -36,6 +36,8 @@ use Rector\Rector\AbstractRector;
  * methods, with other signatures, which the classes that implement it may not have. In a
  * class or an interface that is still a `Repository`, the methods of that contract keep their
  * types, which must stay compatible with its `ResourceItem` while Panneau 1.x is installed.
+ *
+ * @internal
  */
 final class PanneauContractTypesRector extends AbstractRector
 {

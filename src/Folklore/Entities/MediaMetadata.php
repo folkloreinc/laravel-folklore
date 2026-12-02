@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * @implements HasModel<MediaModel>
+ *
+ * @internal
  */
 class MediaMetadata implements HasModel, MediaMetadataContract
 {

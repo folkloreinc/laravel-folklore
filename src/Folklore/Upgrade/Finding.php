@@ -4,6 +4,8 @@ namespace Folklore\Upgrade;
 
 /**
  * What a check of `folklore:upgrade --check` found in a site.
+ *
+ * @internal
  */
 final readonly class Finding
 {

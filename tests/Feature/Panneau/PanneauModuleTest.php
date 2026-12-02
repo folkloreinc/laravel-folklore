@@ -2,7 +2,7 @@
 
 namespace Folklore\Tests\Feature\Panneau;
 
-use Folklore\Panneau\EntitiesRepository;
+use Folklore\Panneau\SearchableEntitiesRepository;
 use Folklore\Tests\Feature\Repositories\Fixtures\Articles;
 use Folklore\Tests\TestCase;
 use Panneau\Repositories\RepositoryAdapters;
@@ -32,7 +32,7 @@ class PanneauModuleTest extends TestCase
     {
         $adapters = $this->app->make(RepositoryAdapters::class);
 
-        $this->assertInstanceOf(EntitiesRepository::class, $adapters->resolve(new Articles));
+        $this->assertInstanceOf(SearchableEntitiesRepository::class, $adapters->resolve(new Articles));
     }
 
     public function test_the_module_turned_off_registers_no_adapter()

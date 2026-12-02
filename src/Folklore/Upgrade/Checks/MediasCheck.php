@@ -14,8 +14,10 @@ use ReflectionMethod;
 /**
  * What changes with `laravel-mediatheque` 2 and `laravel-image` 2: the `HasMedias` trait,
  * image sizes as presets and their URLs, and the 1.x API of the media entities.
+ *
+ * @internal
  */
-class MediasCheck implements Check
+final class MediasCheck implements Check
 {
     /**
      * The methods of 1.1's `MediaResource`, and 2.0's `entity()`, which the fix calls. In a
@@ -46,6 +48,12 @@ class MediasCheck implements Check
         'Folklore\\Entities\\Image',
         'Folklore\\Contracts\\Entities\\Image',
     ];
+
+    /**
+     * @param  bool|null  $keepsLegacyHasMedias  Whether the installed mediatheque keeps the 1.x
+     *                                           name of `HasMedias`; null: it is looked up.
+     */
+    public function __construct(private readonly ?bool $keepsLegacyHasMedias = null) {}
 
     public function title(): string
     {
@@ -282,9 +290,9 @@ class MediasCheck implements Check
      * Whether the installed mediatheque keeps the 1.x name of `HasMedias`. laravel-folklore 2
      * conflicts with its 1.x, so the trait is the alias of its 2.x.
      */
-    protected function keepsLegacyHasMedias(): bool
+    private function keepsLegacyHasMedias(): bool
     {
-        return trait_exists(Upgrade::LEGACY_HAS_MEDIAS);
+        return $this->keepsLegacyHasMedias ?? trait_exists(Upgrade::LEGACY_HAS_MEDIAS);
     }
 
     /**
