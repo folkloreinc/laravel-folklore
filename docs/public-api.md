@@ -1,20 +1,21 @@
 # Public API of 2.0 (proposal)
 
-- Status: **proposed**, for review ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211)). Nothing in `src/` changes with this document: once the list is settled, the marking (`@internal`, `final`, `@deprecated`) and the removals land in their own pull requests, and `docs/architecture.md` lists the public API from it.
-- Read at `v2.x` `2220382` (2026-12-02). Every one of the 269 PHP files under `src/Folklore` appears once below.
+- Status: **decided** on 2026-12-02 ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211)); the decisions are in [Decided](#decided). Nothing in `src/` changes with this document: the marking (`@internal`, `final`, `@deprecated`), the removals, the allow-list test and the list in `docs/architecture.md` land in their own pull requests.
+- Read at `v2.x` `2220382`, checked again at `284b8aa` (2026-12-02), which adds no file. Every one of the 269 PHP files under `src/Folklore` appears once below.
+- **The rule.** The public API is as small as possible: a class or method is public only when the docs or a stub tell a site to use it, or a site uses it; everything else is `@internal`. 2.0 is the major where things go: what decisions/0012 removes is removed now, not deprecated.
 
-Semver covers the public API only. Today nothing marks it: 3 files carry `@internal`, so a 2.0.0 tag would put the upgrade tooling, the helpers and the modules that 2.0 drops under semver. This document proposes, module by module, what is public API at 2.0.0, what is `@internal`, and what is still to remove.
+Semver covers the public API only. Today nothing marks it: 3 files carry `@internal`, so a 2.0.0 tag would put the upgrade tooling, the helpers and the modules that 2.0 drops under semver. This document settles, module by module, what is public API at 2.0.0, what is `@internal`, and what is still to remove.
 
-Categories: **PUBLIC** (semver-covered API that sites implement, extend, call, bind or configure), **INTERNAL** (`@internal`: plumbing a site has no reason to touch), **DEPRECATED-1.x** (public but frozen, kept for 1.x until 3.0), **REMOVE** (a module decisions/0012 drops, still shipping). "final?" says whether the class could be `final`: "yes" means no extension point is intended and nothing in `src/stubs` or `docs` extends it; for 1.x classes, `final` before 3.0 could break a site subclass, so they say "3.0". Q*n* refers to the questions at the end. "1.x" means the file exists on `v1.1`; the other files are new in 2.0.
+Categories: **PUBLIC** (semver-covered API that sites implement, extend, call, bind or configure), **INTERNAL** (`@internal`: plumbing a site has no reason to touch), **DEPRECATED-1.x** (public but frozen, kept for 1.x until 3.0), **REMOVE** (a module decisions/0012 drops, still shipping). "final?" says whether the class could be `final`: "yes" means no extension point is intended and nothing in `src/stubs` or `docs` extends it; for 1.x classes, `final` before 3.0 could break a site subclass, so they say "3.0". Q*n* refers to the decisions in [Decided](#decided). "1.x" means the file exists on `v1.1`; the other files are new in 2.0.
 
 ## Counts
 
 | Category | Files |
 |---|---|
-| PUBLIC | 162 |
-| INTERNAL | 79 |
-| DEPRECATED-1.x | 12 |
-| REMOVE | 16 |
+| PUBLIC | 145 |
+| INTERNAL | 94 |
+| DEPRECATED-1.x | 13 |
+| REMOVE | 17 |
 | **Total** | **269** |
 
 Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fields/LegacyPageSlug.php`, `Upgrade/SchemaNode.php`. All three stay INTERNAL.
@@ -50,7 +51,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Repositories/Query/EntitiesQuery.php` | PUBLIC | already final | Parameter of `QueriesEntities::queryEntities()`; sites build it (architecture.md "Repositories"). |
 | `Repositories/Query/Sort.php` | PUBLIC | already final | Part of `EntitiesQuery` (architecture.md "Repositories"). |
 | `Repositories/Query/SortDirection.php` | PUBLIC | n/a (enum) | Part of `Sort` (architecture.md "Repositories"). |
-| `Repositories/Query/JsonPath.php` | INTERNAL | already final | Q6. Only `Repositories\Pages::dataColumn()` uses it (Pages.php:161); not documented; `$orderColumns` is documented with strings (`data->title->{locale}`). |
+| `Repositories/Query/JsonPath.php` | INTERNAL | already final | Decided (Q6): only `Repositories\Pages::dataColumn()` uses it. |
 | `Eloquent/JsonDataCast.php` | DEPRECATED-1.x | no (1.x, sites may subclass) | `@deprecated` subclass of laravel-json-data's cast that keeps the 1.x macros; removed in 3.0 (decisions/0021). |
 | `Eloquent/aliases.php` | DEPRECATED-1.x | n/a (file) | Class aliases of the 1.x names moved to laravel-json-data; deprecated, removed in 3.0 (autoloaded by composer.json `files`). |
 | `Eloquent/LegacyJsonDataDeclarations.php` | INTERNAL | already final | Plumbing: only ServiceProvider.php:203 feeds it to `JsonData::declareUsing()`; already `@deprecated` (goes with the 1.x declarations in 3.0). |
@@ -61,22 +62,22 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 
 | Class (`src/Folklore/…`) | Proposed | final? | Reason |
 |---|---|---|---|
-| `ServiceProvider.php` | INTERNAL | yes | Registered by package discovery; sites never extend it. Its name, `MODULES` (documented in architecture.md:71, read by Upgrade and InstallCommand) and `MAKE_STUBS` stay; its public `moduleEnabled()`/`boot*()` methods are plumbing. See method level and Q9. |
+| `ServiceProvider.php` | PUBLIC | yes (decided) | Decided (Q9): its name is in package discovery and sites' provider lists. Public: `MODULES`, `MAKE_STUBS`, `moduleEnabled()`; its `boot*()`, `register*()` and `checkModuleRequirements()` are `@internal`. |
 | `Support/helpers.php` | PUBLIC | n/a (file) | `to_entity()`, `to_id()` (architecture.md:85, decisions/0003). Its `array_is_list()` polyfill is dead on PHP 8.3 (current-state.md:169). |
 | `Support/RepositoriesServiceProvider.php` | PUBLIC | no (sites extend it) | 1.x base class: a site's provider extends it and fills `$repositories` (architecture.md:117). |
 | `Support/OffsetPaginator.php` | PUBLIC | no (1.x) | Returned by `get()` with `offset_paginator`; listed by decisions/0012 ("Changed") and ModuleUsage (`http`). |
 | `Support/Data.php` | PUBLIC | no (1.x) | 1.x static helpers (`reducePaths()`, `setPaths()`…), used by `SeedsData`; kept with the Support concerns (decisions/0012). |
-| `Support/Csv.php` | PUBLIC | yes | 1.x; `Csv::escapeFormulas()` is a public helper behind the `csv` macro kept by decisions/0012 (ServiceProvider.php:539). |
+| `Support/Csv.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. The `csv` response macro is the API. |
 | `Support/ShortUuid.php` | PUBLIC | already final | 1.x helper with no caller in src (tests only); kept with Support (decisions/0012). |
 | `Support/Concerns/HasTypedEntity.php` | PUBLIC | n/a (trait) | Used on site models (`$entitiesByType`); architecture.md:85, decisions/0003. |
 | `Support/Concerns/SerializesEntityModel.php` | PUBLIC | n/a (trait) | Used by site jobs; payload kept (decisions/0012, architecture.md:85). |
 | `Support/Concerns/SeedsData.php` | PUBLIC | n/a (trait) | Used by site seeders (upgrade.md:78 names it for `createFromPath()`); decisions/0012 keeps the Support concerns. |
 | `Support/Concerns/CommandIsDaemon.php` | PUBLIC | n/a (trait) | No caller in src: for site commands run as daemons (`daemon:restart`); decisions/0012 keeps it. |
 | `Support/Concerns/QueriesRelations.php` | PUBLIC | n/a (trait) | Unused in src, used by site repositories (CHANGELOG [Unreleased] "Fixed", decisions/0015:23); decisions/0012 keeps it. |
-| `Support/Concerns/SyncRelations.php` | PUBLIC | n/a (trait) | Unused in src (current-state.md:169); kept by decisions/0012. Q8: candidate for deprecation. |
+| `Support/Concerns/SyncRelations.php` | DEPRECATED-1.x | n/a (trait) | Decided (Q8): `@deprecated`, removed in 3.0; unused in the package. |
 | `Support/Concerns/MakesRequests.php` | PUBLIC | n/a (trait) | 1.x; used by CustomerIo Client, Google Drive and Maps; kept with the Support concerns (decisions/0012). Q8. |
-| `Support/Concerns/RegistersBindings.php` | PUBLIC | n/a (trait) | 1.x; only the package's ServiceProvider uses it (ServiceProvider.php:82). Q8: arguably internal. |
-| `Support/Concerns/AttachToMacroable.php` | PUBLIC | n/a (trait) | 1.x; only `UrlGeneratorMixin` uses it. Q8: arguably internal. |
+| `Support/Concerns/RegistersBindings.php` | INTERNAL | n/a (trait) | Decided (Q8): only the package's `ServiceProvider` uses it. |
+| `Support/Concerns/AttachToMacroable.php` | INTERNAL | n/a (trait) | Decided (Q8): only `UrlGeneratorMixin` uses it. |
 | `Testing/EntitiesRepositoryContractTests.php` | PUBLIC | n/a (trait) | Contract tests for site repositories (AGENTS.md "Development", architecture.md "Testing"). |
 
 ### Core: console commands (the CLI name and options are the API, not the class)
@@ -115,16 +116,16 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Entities/Audio.php` | PUBLIC | no (1.x) | 1.x entity. |
 | `Entities/Document.php` | PUBLIC | no (1.x) | 1.x entity. |
 | `Entities/MediaFile.php` | PUBLIC | no (1.x) | 1.x entity. |
-| `Entities/MediaMetadata.php` | PUBLIC | no (1.x) | 1.x entity; sites read its protected properties (decisions/0003). |
-| `Entities/ImageMetadata.php` | PUBLIC | no (1.x) | 1.x entity. |
-| `Entities/VideoMetadata.php` | PUBLIC | no (1.x) | 1.x entity. |
-| `Entities/AudioMetadata.php` | PUBLIC | no (1.x) | 1.x entity. |
-| `Entities/DocumentMetadata.php` | PUBLIC | no (1.x) | 1.x entity. |
+| `Entities/MediaMetadata.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Built by `Entities\Media`; sites read the `MediaMetadata` contract. |
+| `Entities/ImageMetadata.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Built by `Entities\Image`; sites read the `ImageMetadata` contract. |
+| `Entities/VideoMetadata.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Built by `Entities\Video`; sites read the `VideoMetadata` contract. |
+| `Entities/AudioMetadata.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Built by `Entities\Audio`; sites read the `AudioMetadata` contract. |
+| `Entities/DocumentMetadata.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Built by `Entities\Document`; sites read the `DocumentMetadata` contract. |
 | `Entities/ImageSize.php` | PUBLIC | no (1.x) | 1.x; sites call `new ImageSize($image, $size, $format)` (CHANGELOG alpha.19 "Fixed"); decisions/0024. Its 2.0 protected `legacy*()`/`variant()` helpers: see method level. |
 | `Models/Media.php` | PUBLIC | no (sites extend it) | Set in `mediatheque.models` (ServiceProvider.php:294); architecture.md "Medias module": a site with its own models extends it. |
 | `Models/MediaFile.php` | PUBLIC | no (sites extend it) | Same as `Models\Media` (ServiceProvider.php:294). |
 | `Repositories/Medias.php` | PUBLIC | no (sites extend it) | Bound by the module; 1.x protected download hooks (`downloadFile()`, `isAllowedDownloadUrl()`…) existed in 1.1. Rector `MediasRepositoryConstructorRector` exists because sites subclass it. |
-| `Eloquent/MediaReferences.php` | PUBLIC | yes (Q7) | Name settled in decisions/0014; sites map keys with `->using(MediaReferences::class)` (json-data.md, config/site.php). No doc tells sites to extend it. |
+| `Eloquent/MediaReferences.php` | PUBLIC | yes (decided) | Decided (Q7): `final`. Sites map keys with `->using(MediaReferences::class)`; nothing extends it. |
 | `Eloquent/MediaUsagesSync.php` | INTERNAL | already final | Plumbing: set by ServiceProvider.php:222 on `JsonData::syncUsing()`, also used by Upgrade. |
 | `Http/Resources/MediaResource.php` | PUBLIC | no (sites extend it) | Sites subclass it (Rector `MediaResourceSubclassRector`, upgrade.md "The Rector rules"); architecture.md "Medias module". |
 | `Http/Resources/MediasCollection.php` | PUBLIC | no (1.x) | 1.x collection of `MediaResource`; listed in ModuleUsage (`medias`). |
@@ -155,7 +156,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Entities/Blocks/QuoteBlock.php` | PUBLIC | no (install extends it) | Same as `TextBlock`. |
 | `Entities/Blocks/ButtonBlock.php` | PUBLIC | no (install extends it) | Same as `TextBlock`. |
 | `Entities/Blocks/EmbedBlock.php` | PUBLIC | no (install extends it) | Same as `TextBlock`. |
-| `Entities/Blocks/Concerns/ReadsBlockData.php` | INTERNAL | n/a (trait) | Q4. New in 2.0, used only by the 7 standard block types; not documented, but its protected helpers are inherited by the site subclasses that folklore:install writes. |
+| `Entities/Blocks/Concerns/ReadsBlockData.php` | INTERNAL | n/a (trait) | Decided (Q4): site block types read `data()`; the helpers stay the standard types'. |
 | `Models/Page.php` | PUBLIC | no (install extends it) | folklore:install writes `App\Models\Page extends` it (InstallCommand.php:155); `site.pages.model`. |
 | `Models/Block.php` | DEPRECATED-1.x | no (1.x) | Already `@deprecated` (Block.php:17): kept for folklore:upgrade, removed in 3.0. |
 | `Models/Concerns/SluggableWithFallback.php` | PUBLIC | n/a (trait) | 1.x trait of `Models\Page`, also usable by site models; not documented. |
@@ -163,9 +164,9 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Repositories/Blocks.php` | DEPRECATED-1.x | no (1.x) | Already `@deprecated` (Blocks.php:11); removed in 3.0. |
 | `Repositories/Concerns/GivesBlockIds.php` | PUBLIC | n/a (trait) | Q2. upgrade.md:279 and json-data.md:151 tell a repository of a model with blocks to use it. |
 | `Pages/BlockRegistry.php` | PUBLIC | yes | Docs tell sites to call `app(BlockRegistry::class)->toEntities()` / `listSchema()` (upgrade.md:279-286, decisions/0026). Singleton (ServiceProvider.php:253); no doc extends it. |
-| `Pages/BlocksType.php` | PUBLIC | yes | Q1. Returned by `Json::blocks()` (ServiceProvider.php:228) and `BlockLevel::blocks()`; sites call `onlyTypes()`, `exceptTypes()`, `depth()` on it (json-data.md:44). The issue proposes `@internal`. |
-| `Pages/BlockLevel.php` | PUBLIC | already final | Q1. Parameter of `DeclaresBlockSchema::blockSchema(BlockLevel $level)`, which every site block type implements; sites call `$level->blocks()`. The issue proposes `@internal`. |
-| `Pages/BlockPaths.php` | INTERNAL | already final | Plumbing: used by GivesBlockIds, DuplicatesEntities, BlocksType and Upgrade; only named in decisions/0027 as an implementation detail. |
+| `Pages/BlocksType.php` | PUBLIC | yes | Decided (Q1): public and `final`, its constructor and plumbing methods `@internal`. Returned by `Json::blocks()`; json-data.md tells sites to call `onlyTypes()`, `exceptTypes()`, `depth()`. |
+| `Pages/BlockLevel.php` | PUBLIC | already final | Decided (Q1): public, its constructor and `exceeded()` `@internal`. Parameter of `DeclaresBlockSchema::blockSchema()`; sites call `$level->blocks()`. |
+| `Pages/BlockPaths.php` | INTERNAL | already final | Decided (Q1). See "Conflicts with the code". |
 | `Pages/PageRoutes.php` | PUBLIC | yes | Gives the URLs of pages from `site.pages.routes` (architecture.md:165); static helpers a site may call; nothing extends it. |
 | `Pages/InvalidBlockSchema.php` | PUBLIC | yes | Exception a save can throw through `BlockPaths::of()` (GivesBlockIds), and folklore:upgrade reports (CHANGELOG alpha.18); sites may catch it. |
 | `Pages/PagesModelsDiscovery.php` | INTERNAL | yes | Plumbing: only ServiceProvider.php:232 passes it to `JsonReferencesRewriteCommand::discoverUsing()`. |
@@ -186,8 +187,8 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | Class (`src/Folklore/…`) | Proposed | final? | Reason |
 |---|---|---|---|
 | `Panneau/PanneauServiceProvider.php` | INTERNAL | yes | Registered only by ServiceProvider.php:149 when the module is on; sites don't register or extend it. |
-| `Panneau/EntitiesRepository.php` | PUBLIC | no (Q3) | The adapter, named in architecture.md:187 and :294 (`EntitiesRepository::preloadFields()`); `Testing\PanneauRepositoryContractTests` uses it; a site may register its own adapter. |
-| `Panneau/SearchableEntitiesRepository.php` | PUBLIC | no (Q3) | Searchable variant of the adapter (architecture.md:187); same decision as `EntitiesRepository`. |
+| `Panneau/EntitiesRepository.php` | INTERNAL | yes (decided; see "Conflicts with the code") | Decided (Q3): `@internal final`; only the adapter's behaviour is documented. `SearchableEntitiesRepository` extends it today. |
+| `Panneau/SearchableEntitiesRepository.php` | INTERNAL | yes | Decided (Q3): `@internal final`, as `EntitiesRepository`. |
 | `Panneau/BlockTypes.php` | PUBLIC | yes | Sites register their block types with `app(BlockTypes::class)->register()` (architecture.md:253, decisions/0022). |
 | `Panneau/AdminLocales.php` | PUBLIC | already final | `AdminLocales::current()` is documented API (CHANGELOG [Unreleased], architecture.md:183); a site's own resource reads it. |
 | `Panneau/Fields/Blocks.php` | PUBLIC | no (sites extend it) | Documented field; architecture.md:299-309 shows a site subclass overriding `blockTypes()`. See method level. |
@@ -206,7 +207,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Panneau/Policies/MediaPolicy.php` | PUBLIC | no | Same. |
 | `Panneau/Roles/DefaultRoles.php` | PUBLIC | already final | `DefaultRoles::ROLES` referenced by `panneau-provider.stub`:17 and architecture.md:345. |
 | `Panneau/Roles/UserRoleStore.php` | PUBLIC | no | Named in `panneau.roles.store` (panneau-provider.stub:18, architecture.md:345); a site may extend it for another column. |
-| `Support/OtherLocales.php` | PUBLIC | already final | Q5. Named in architecture.md:183/:340 and decisions/0025 as how saves keep other locales; a site's own resource on translatable JSON would call `OtherLocales::keep()`. |
+| `Support/OtherLocales.php` | PUBLIC | already final | Decided (Q5): public with `keep()` only (its only public method). |
 | `Testing/PanneauRepositoryContractTests.php` | PUBLIC | n/a (trait) | Contract tests for a site repository through the adapter (architecture.md:225). |
 
 ### HTTP module and 1.x HTTP helpers
@@ -215,7 +216,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 |---|---|---|---|
 | `Routing/UrlGeneratorMixin.php` | INTERNAL | no (1.x; yes in 3.0) | Plumbing: only ServiceProvider.php:486 attaches `routeForReactRouter`; the macro is the API (decisions/0012). |
 | `Http/Resources/Collection.php` | PUBLIC | no (1.x) | 1.x base `ResourceCollection` with pagination info; extended by `MediasCollection`, usable by sites. |
-| `Http/Resources/PaginationResource.php` | PUBLIC | no (1.x) | 1.x; used by `Collection`. |
+| `Http/Resources/PaginationResource.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Used by `Collection`. |
 | `Http/Resources/LocalizedResource.php` | PUBLIC | no (1.x) | 1.x resource for site APIs; unused in src. |
 | `Http/Resources/LocalizedWithFallbackResource.php` | PUBLIC | no (1.x) | 1.x resource for site APIs; unused in src. |
 
@@ -232,7 +233,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 |---|---|---|---|
 | `Composers/RoutesComposer.php` | PUBLIC | no (abstract; sites extend) | 1.x abstract composer: a site extends it and lists `$routes`; kept by decisions/0012. |
 | `Composers/IntlComposer.php` | PUBLIC | no (1.x) | 1.x composer a site registers; kept by decisions/0012. |
-| `Composers/Concerns/ComposesRoutes.php` | PUBLIC | n/a (trait) | 1.x trait of `RoutesComposer`, usable by site composers. |
+| `Composers/Concerns/ComposesRoutes.php` | INTERNAL | n/a (trait) | Guiding rule: no doc or stub names it, and no site uses it. `RoutesComposer`, which sites extend, uses it. |
 | `Composers/Concerns/ComposesIntl.php` | PUBLIC | n/a (trait) | 1.x trait of `IntlComposer`, usable by site composers. |
 
 ### Customer.io module
@@ -255,10 +256,10 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Contracts/Services/CustomerIo/NewsletterContent.php` | PUBLIC | n/a | Return type of the contract. |
 | `Contracts/Services/CustomerIo/SubscriptionPreference.php` | PUBLIC | n/a | Part of `Customer`. |
 | `Contracts/Services/CustomerIo/TransactionalMessage.php` | PUBLIC | n/a | Return type of the contract. |
-| `Contracts/Entities/Contact.php` | PUBLIC | n/a | Kept against decisions/0012: `CustomerIo\Customer extends Contact` and Client.php:55/66/380/450 read it (upgrade.md:31, CHANGELOG alpha.19). See removed modules. |
-| `Contracts/Entities/Person.php` | PUBLIC | n/a | Kept: parent of `Contact` (Contact.php:7); Client.php:381-388 reads its methods. |
-| `Contracts/Entities/Contactable.php` | REMOVE | n/a | Q11. Nothing in src or tests implements or reads it (only the upgrade fixture/test name it); decisions/0012 removes it, upgrade.md:31 keeps it with the others. |
-| `Services/CustomerIo/Client.php` | PUBLIC | no (1.x) | The bound implementation (ServiceProvider.php:352-365); sites resolve it through the contract or `services.customerio`. |
+| `Contracts/Entities/Contact.php` | PUBLIC | n/a | Decided (Q11): kept, `CustomerIo\Customer extends Contact` and the client reads it; decisions/0012 is amended. |
+| `Contracts/Entities/Person.php` | PUBLIC | n/a | Decided (Q11): kept, parent of `Contact`, read by the client; decisions/0012 is amended. |
+| `Contracts/Entities/Contactable.php` | REMOVE | n/a | Decided (Q11): nothing implements or reads it; removed before the RC, and `folklore:upgrade --check` reports a site that implements it. |
+| `Services/CustomerIo/Client.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Bound to the `CustomerIo` contract, which sites inject. |
 | `Services/CustomerIo/CollectionWithCursor.php` | PUBLIC | no (1.x) | Return type in the `CustomerIo` contract's signatures. |
 | `Services/CustomerIo/MailTransport.php` | INTERNAL | no (1.x; yes in 3.0) | Plumbing: only built by the `customerio` mailer in ServiceProvider.php:472-477; the mailer name is the API. |
 | `Services/CustomerIo/Customer.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Client.php; sites receive the `Customer` contract. |
@@ -290,10 +291,10 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Contracts/Services/Google/Places/LocationMetadata.php` | PUBLIC | n/a | Part of `Location`. |
 | `Contracts/Services/Google/Places/Region.php` | PUBLIC | n/a | Return type of `Places`. |
 | `Contracts/Services/Google/Places/Bounds.php` | PUBLIC | n/a | Part of `Region`. |
-| `Contracts/Services/Google/Places/LocationType.php` | PUBLIC | n/a | Q12. Empty interface (`interface LocationType {}`) that nothing implements or references; candidate for deprecation/removal like `Contactable`. |
-| `Services/Google/Drive.php` | PUBLIC | no (1.x) | The bound implementation (ServiceProvider.php:375); sites may resolve it by class. |
-| `Services/Google/Maps.php` | PUBLIC | no (1.x) | The bound implementation (ServiceProvider.php:377). |
-| `Services/Google/Places.php` | PUBLIC | no (1.x) | The bound implementation (ServiceProvider.php:381); to be rewritten on Laravel's HTTP client (decisions/0012). |
+| `Contracts/Services/Google/Places/LocationType.php` | REMOVE | n/a | Decided (Q12): an empty interface that nothing implements or reads; removed before the RC, and `folklore:upgrade --check` reports a site that implements it. |
+| `Services/Google/Drive.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Bound to the `Drive` contract. |
+| `Services/Google/Maps.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Bound to the `Maps` contract. |
+| `Services/Google/Places.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. Bound to the `Places` contract; to be rewritten on Laravel's HTTP client (decisions/0012). |
 | `Services/Google/Maps/Position.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Maps; sites get the `Position` contract. |
 | `Services/Google/Places/Place.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Places; sites get `Location`. |
 | `Services/Google/Places/PlaceMetadata.php` | INTERNAL | no (1.x; yes in 3.0) | Value object built by Place. |
@@ -376,7 +377,7 @@ Rule used: on the public base classes, the 1.x protected methods stay public API
 
 ### `Repositories\Entities` (Entities.php)
 
-| Method / property | Proposal | Evidence |
+| Method / property | Decision | Evidence |
 |---|---|---|
 | `newModel()` (abstract), `newQuery()`, `getDefaultParams()`, `getQueryParams()`, `buildQueryFromParams()`, `orderQuery()`, `getOrderableColumns()`, `getQueryFromIdentifier()`, `getFromQuery()`, `saveData()`, `fillModel()`, `fillModelJsonAttributes()`, `syncRelations()` | Extension points | current-state.md:68-78 (what 1.1 sites override); stubs override `newModel()` |
 | `findModelById()`, `newQueryWithParams()`, `isOrderableColumn()`, `getUnorderableColumns()`, `whereLikeLiteral()`, `getJsonAttributeFillable()`, `getJsonAttributeExclude()` | Public (1.x protected, kept by decisions/0003) | Existed in v1.1; tests override `getUnorderableColumns()` (EntitiesOrderTest) |
@@ -389,15 +390,15 @@ Rule used: on the public base classes, the 1.x protected methods stay public API
 
 ### `Repositories\Pages`, `Users`, `Medias`
 
-| Class | Extension points | `@internal` candidates |
+| Class | Extension points | `@internal` |
 |---|---|---|
 | `Pages` | `newModel()`, `buildQueryFromParams()`, `getOrderColumns()`, `prepareDuplicate()` (decisions/0027, overridden here), `getSlugContextParams()` (ChecksSlugs hook, overridden here), `$queryColumns` | `dataColumn()` (returns the internal `JsonPath`), `locales()`. Note: 1.1's `Pages` had protected `newQuery()`, `saveData()` and `saveBlocksAndData()`, gone in 2.0 (blocks in JSON): a site subclass overriding them now overrides the base's `newQuery()`/`saveData()` instead; worth a line in upgrade.md if not there |
 | `Users` | `newModel()`, `fillModel()` (1.x) | `findModelByAuthIdentifier()`, `whileRetrievingAuthUser()` (new, auth-provider plumbing for decisions/0017). `$userProvider` is 1.x |
 | `Medias` | `newModel()`, `newQuery()`, `buildQueryFromParams()`, the 1.x download hooks `downloadFile()`, `checkDownloadContentLength()`, `isAllowedDownloadUrl()`, `getDownloadHost()`, `getDownloadAllowedHosts()`, `getDownloadMaxSize()`, `newHttpClient()`, `getDownloadDirectory()`, `getNameFromPath()`, properties `$downloadConnectTimeout`, `$downloadTimeout`, `$downloadMaxSize` (config/site.php documents `$downloadMaxSize`) | none: all protected methods existed in 1.1 |
 
-### Repository traits (Q2)
+### Repository traits (Q2: public, helpers `@internal`)
 
-| Trait | Extension points | `@internal` candidates |
+| Trait | Extension points | `@internal` |
 |---|---|---|
 | `Concerns\ChecksSlugs` | `slugExists()` (contract), `getSlugColumn()`, `newSlugQuery()` (architecture.md:224), `getSlugContextParams()` (overridden by Pages) | none |
 | `Concerns\DuplicatesEntities` | `duplicateEntity()`, `checkDuplicatedRelations()` (contract), `prepareDuplicate()` (docblock: "override it", decisions/0027) | `replicateForDuplicate()`, `copyDuplicatedRelations()` |
@@ -405,43 +406,43 @@ Rule used: on the public base classes, the 1.x protected methods stay public API
 
 ### Entities and models
 
-| Class | Extension points | `@internal` candidates |
+| Class | Extension points | `@internal` |
 |---|---|---|
 | `Entities\ModelEntity` | constructor, `id()`, `getModel()`, protected readonly `$model` | none |
 | `Entities\Block` | `blockSchema(BlockLevel)` (static, the contract), constructor, `data()`, `blocks()`, protected `$data` | none |
 | `Entities\Media` | protected `$model`, `$files`, `$metadata`, `$thumbnailUrl`, `getOriginalFile()` (all 1.x) | `getMainFile()` (new in 2.0) |
-| `Entities\Image` | protected `$sizes`, `$filters` (1.x) | `setFilters()` already `@deprecated`; `pendingImage()` is public and new: decide public or `@internal` |
+| `Entities\Image` | protected `$sizes`, `$filters` (1.x) | `setFilters()` already `@deprecated`; `pendingImage()` (public, new): `@internal` |
 | `Entities\ImageSize` | constructor, protected `$image`, `$size`, `$filters`, `$format` (1.x) | `variant()`, `legacyUrl()`, `legacyFormat()`, `legacySize()`, `legacyDimension()`, `legacyNumber()`, `$variant`, `$resolved`, `$legacy*` (all new in 2.0). 1.1's protected `getDimension()` is gone |
 | `Entities\User` | protected `$model`, `syncTwoFactorAttributes()` (1.x) | none |
 | `Entities\Blocks\*` | `blockSchema()`, and `blockLabel()`, `blockIcon()`, `blockFields()` of `DeclaresBlockFields` | `ReadsBlockData`'s helpers, see Q4 |
-| `Models\Page` | `jsonDataSchema()` (docblock: a site model adds its properties with `parent::jsonDataSchema()`), `toEntity()`, `sluggable()`, `$entitiesByType`, `pageModel()` | `media()` (protected static, new): `@internal`, or document it for site schemas that want the same image node |
+| `Models\Page` | `jsonDataSchema()` (docblock: a site model adds its properties with `parent::jsonDataSchema()`), `toEntity()`, `sluggable()`, `$entitiesByType`, `pageModel()` | `media()` (protected static, new) |
 
 ### Panneau
 
-| Class | Extension points | `@internal` candidates |
+| Class | Extension points | `@internal` |
 |---|---|---|
-| `Resources\Pages` | `fields()`, `layout()`, `list()`, `updating()`, `titleField()`, `slugField()`, `descriptionField()`, `parentField()`, `blocksField()`, `publishedField()`, `publicationFields()` (architecture.md:340-343) | `urlField()` (Q10: same naming pattern as the documented `*Field()` but not in the list), `withOtherLocales()` |
+| `Resources\Pages` | `fields()`, `layout()`, `list()`, `updating()`, `titleField()`, `slugField()`, `descriptionField()`, `parentField()`, `blocksField()`, `publishedField()`, `publicationFields()` (architecture.md:340-343) | `urlField()` (Q10), `withOtherLocales()` |
 | `Resources\Users` | `fields()`, `list()`, `nameField()`, `emailField()`, `passwordField()`, `roleField()` (architecture.md:343) | `usersTable()` |
 | `Resources\Medias` | `mediaTypes()` (architecture.md:342), `fields()`, `list()`; `file()` overrides MediathequeResource | none |
-| `Resources\Concerns\EditsFields` | `insertAfter()`, `insertBefore()`, `replaceField()`, `withoutFields()`, `localized()` (architecture.md:343) | `adminLocales()`, `trans()` (package labels; a site subclass may call `static::trans()`, low risk) |
-| `Fields\Blocks` | `types()`, `onlyTypes()`, `exceptTypes()`, `maxDepth()`, `blockTypes()` (architecture.md:299-309 overrides it and reads Panneau's `$types` cache), `preload()` (architecture.md:294), `level()`, `depthLimit()`, `DEFAULT_MAX_DEPTH` | `nestedIn()`, `blocksOf()` (protected, new), the protected properties `$givenTypes`, `$onlyTypes`, `$exceptTypes`, `$maxDepth`, `$level`, `$parentField`. Also: an orphan docblock sits before `blocksOf()`'s (Blocks.php ~533-541) |
-| `Fields\PageSlug` | `notUnique()`, `parentField()`, `url()` (Panneau's), `$parentField` | `pageUrl()`, `isHome()`, `findPage()` (Q10) |
+| `Resources\Concerns\EditsFields` | `insertAfter()`, `insertBefore()`, `replaceField()`, `withoutFields()`, `localized()` (architecture.md:343) | `adminLocales()`, `trans()` |
+| `Fields\Blocks` | `types()`, `onlyTypes()`, `exceptTypes()`, `maxDepth()`, `blockTypes()` (architecture.md:299-309 overrides it and reads Panneau's `$types` cache), `preload()` (architecture.md:294), `level()`, `depthLimit()`, `DEFAULT_MAX_DEPTH` | `nestedIn()`, `blocksOf()` (protected, new), the protected properties `$givenTypes`, `$onlyTypes`, `$exceptTypes`, `$maxDepth`, `$level`, `$parentField`. Also: an orphan docblock sits before `blocksOf()`'s (Blocks.php, before `blocksOf()`) |
+| `Fields\PageSlug` | `notUnique()` (moves to Panneau's `Slug`, see [Coordinated with laravel-panneau](#coordinated-with-laravel-panneau)), `parentField()`, `url()` (Panneau's), `$parentField` | `pageUrl()`, `isHome()`, `findPage()` (Q10: `url()` is the documented way) |
 | `Fields\Role` | constructor | `roles()`, `rolesModule()` (protected static) |
-| `EntitiesRepository` (Q3) | `connection()` (architecture.md:221 names it), the public adapter methods | `scoped()`, `toEntitiesQuery()`, `filters()`, `valuesForCreate()`; `RESERVED_PARAMS` is documented behaviour (architecture.md:219) |
+| `EntitiesRepository`, `SearchableEntitiesRepository` | none: the classes are `@internal final` (Q3); their behaviour is documented (architecture.md, "Repository adapter"), `RESERVED_PARAMS` and `connection()` included | the whole class |
 | `BlockTypes` | `register()`, `all()`, `ids()`, `flush()` | `declared()`, `$registered` |
-| `Roles\UserRoleStore` | the `RoleStore` methods, `NO_ROLE` | `modelOf()` (or an extension point if sites extend it for another column) |
+| `Roles\UserRoleStore` | the `RoleStore` methods, `NO_ROLE` | `modelOf()` |
 
-### Pages helpers that become public types (Q1)
+### Pages helpers that are public types (Q1: public and `final`, plumbing `@internal`)
 
 | Class | Public | `@internal` on the method |
 |---|---|---|
 | `Pages\BlocksType` | `onlyTypes()`, `exceptTypes()`, `depth()`, the `ListType` API | constructor, `withIds()`, `withNewIds()`, `getDepth()`, `getLevel()`, `getDeepest()`, `getTypes()`, `getOnlyTypes()`, `getExceptTypes()`, `getOf()` (read by Panneau's field, the registry and Upgrade) |
 | `Pages\BlockLevel` | `blocks()`, readonly `$level`, `$depth` | constructor, `exceeded()` |
-| `Pages\BlockRegistry` | `toEntity()`, `toEntities()`, `listSchema()`, `types()`, `depth()`, `CONFIG`, `DEPTH` | `withIds()`, `union()` (the 1.1-era way that upgrade.md:286 replaces with `Json::blocks()`: `@deprecated` or `@internal`), `configKey()`, `DEPRECATED_CONFIG`, `COMMON_PROPERTIES`, constructor |
+| `Pages\BlockRegistry` | `toEntity()`, `toEntities()`, `listSchema()`, `types()`, `depth()`, `CONFIG`, `DEPTH` | `withIds()`, `union()` (which upgrade.md replaces with `Json::blocks()`), `configKey()`, `DEPRECATED_CONFIG`, `COMMON_PROPERTIES`, constructor |
 
 ### `ServiceProvider`
 
-Public: `MODULES`, `MAKE_STUBS`, `moduleEnabled()`. `@internal`: `register()`/`boot()` are Laravel's; the public `bootMail()`, `bootHttp()`, `bootAuth()`, `bootPubNubBroadcaster()`, `bootLocal()` and every protected `register*()`/`boot*()`/`checkModuleRequirements()`. Also: the docblock of `MODULES` (ServiceProvider.php:84-90) sits above `MAKE_STUBS`, so `MAKE_STUBS` has two docblocks and `MODULES` none.
+Public, and the class `final` (Q9): `MODULES`, `MAKE_STUBS`, `moduleEnabled()`. `@internal`: `register()`/`boot()` are Laravel's; the public `bootMail()`, `bootHttp()`, `bootAuth()`, `bootPubNubBroadcaster()`, `bootLocal()` and every protected `register*()`/`boot*()`/`checkModuleRequirements()`. Also: the docblock of `MODULES` (ServiceProvider.php:84-90) sits above `MAKE_STUBS`, so `MAKE_STUBS` has two docblocks and `MODULES` none.
 
 ## Removed modules: what still ships
 
@@ -477,22 +478,42 @@ Confirmed gone: no class under `src/Folklore/Services/PubSubHubbub`, `Contracts/
 
 - decisions/0012 says removed ("which nothing implements"); upgrade.md:31, RemovedModulesCheck.php:12-14 and CHANGELOG alpha.19 say kept "because the `customerio` module reads `Contact`".
 - The code: `Contracts\Services\CustomerIo\Customer extends Contact` (Customer.php:10), and `Contact extends HasLocalePreference, Person` (Contact.php:7); `Services\CustomerIo\Client` tests `instanceof Contact` and calls `email()`, `phone()`, `name()`, `firstName()`, `lastName()`, `birthdate()` (Client.php:55, 66, 380-388, 450). So `Contact` and `Person` are load-bearing. `Contactable` (`toContact()`) is referenced by nothing in `src` or `tests` except the upgrade test and fixture that check it is *not* reported.
-- Proposal: keep `Contact` and `Person` (amend decisions/0012), remove or `@deprecated` `Contactable` (Q11).
+- Decided (Q11): `Contact` and `Person` stay (decisions/0012 is amended), `Contactable` is removed and reported by `folklore:upgrade --check`.
 
-## Open questions
+## Decided
 
-1. **Q1 `BlocksType` and `BlockLevel`** (the issue proposes `@internal`). Both are public types by signature: `Json::blocks()` returns a `BlocksType` and docs tell sites to chain `onlyTypes()`/`exceptTypes()`/`depth()` on it; every site block type implements `blockSchema(BlockLevel $level)` and calls `$level->blocks()`. Marking the classes `@internal` would make PHPStan flag site code the docs ask for. Proposal: keep them public and `final`, and put `@internal` on their constructors and plumbing methods (see method level). `BlockPaths` can be `@internal` as proposed.
-2. **Q2 `Repositories\Concerns\*`** (the issue proposes `@internal`). `ChecksSlugs`, `DuplicatesEntities` and `GivesBlockIds` are opt-in traits that architecture.md, upgrade.md, json-data.md and decisions/0026-0027 tell sites to use. Proposal: public traits, with `@internal` on their helper methods only.
-3. **Q3 `Panneau\EntitiesRepository` / `SearchableEntitiesRepository`.** Public and extensible (docs name them; a site "registers its own adapter", maybe by subclassing), or `@internal final` with only their behaviour documented? If public, mark `scoped()`, `toEntitiesQuery()`, `filters()`, `valuesForCreate()` `@internal` and keep `connection()` as the extension point.
-4. **Q4 `Entities\Blocks\Concerns\ReadsBlockData`.** Proposed `@internal`, but its protected helpers are inherited by the site subclasses of the standard block types that folklore:install writes, and are what a site's own block type would naturally use. Make it public (and document it), or keep it internal and accept that site code calling `$this->string()` in a subclass is unsupported.
-5. **Q5 `Support\OtherLocales`.** Documented as the mechanism, and useful to a site resource with translatable JSON. Public (final), or internal with only `Resources\Pages::updating()` as the API?
-6. **Q6 `Repositories\Query\JsonPath`.** Internal today; promote if sites should sort JSON columns through `getOrderColumns()` portably (PostgreSQL `jsonb`), since `$orderColumns` with `data->title->{locale}` strings is what is documented.
-7. **Q7 `MediaReferences` final?** No doc extends it, but it may move to laravel-mediatheque (roadmap "Open questions"); `final` now would make that move easier.
-8. **Q8 `Support\*`** (the issue proposes `@internal`). decisions/0012 explicitly keeps "the `Support` concerns", and most of `Support` is 1.x API used by sites (`HasTypedEntity`, `SerializesEntityModel`, `SeedsData`, `QueriesRelations`, `RepositoriesServiceProvider`, `OffsetPaginator`, `helpers.php`). Proposal: public. Only `RegistersBindings` and `AttachToMacroable` (used only by the package) and the unused `SyncRelations` are candidates for `@internal`/`@deprecated`; `@internal` on a 1.x trait is a soft change, `final` is not applicable.
-9. **Q9 `ServiceProvider` as `@internal`.** Its FQCN is in package discovery and in `bootstrap/providers.php` of sites without discovery, and `MODULES` is documented. Marking the class `@internal final` documents "don't extend it"; check that PHPStan's internal rule doesn't flag `ServiceProvider::class` in a site's providers list (a `::class` constant). Alternative: keep the class public, `final`, and mark its boot/register methods `@internal`.
-10. **Q10 `PageSlug` and `Resources\Pages::urlField()`.** `PageSlug` has protected `pageUrl()`, `isHome()`, `findPage()` that look like hooks (a site with other routes overrides `pageUrl()`?) but the documented way is `url()`. Decide hooks or `@internal`; same for `urlField()`, which follows the `*Field()` pattern but isn't in the documented list.
-11. **Q11 `Contactable`.** Remove before RC (as decisions/0012 says; nothing implements or reads it), or keep it `@deprecated` until 3.0 since a 1.1 site may implement it (the upgrade check currently doesn't report it). Either way, amend decisions/0012 for `Contact` and `Person`.
-12. **Q12 `Contracts\Services\Google\Places\LocationType`.** An empty interface that nothing implements or references. Same choice as `Contactable`.
-13. **Value objects of the 1.x services** (`Services\CustomerIo\*` other than `Client`, `Services\Google\Places\*`, `Maps\Position`, `PubNubBroadcaster`, `MailTransport`, `UrlGeneratorMixin`): proposed `@internal` now and `final` only in 3.0, since a 1.1 site may subclass or instantiate them and `final` would be a break. Confirm that `@internal` (a docblock only) is acceptable on 1.x classes before 3.0.
-14. **Tests that subclass Upgrade checks.** `RemovedModulesCheck` and `MediasCheck` are subclassed by `tests/Feature/Upgrade/UpgradeCheckTest.php:139,197,927`; making them `final` needs those tests to inject the condition another way (for example a constructor flag for `hasPanneau5()`).
-15. **Enforcement** (last box of the issue): with ~79 `@internal` classes, an allow-list test of the public classes (this table's PUBLIC + DEPRECATED rows) that fails when a class outside it lacks `@internal` is cheaper than a custom PHPStan rule, and doubles as the list for `docs/architecture.md`.
+Decided on 2026-12-02. Each Q*n* answers the question of the proposal with the same number; the tables above follow them.
+
+- **The rule.** Public only when the docs or a stub tell a site to use it, or a site uses it; everything else `@internal`. What decisions/0012 removes is removed in 2.0, not deprecated. Applying it to the rows that no question covered moved 12 classes from PUBLIC to INTERNAL (their reason starts with "Guiding rule"): `Composers\Concerns\ComposesRoutes`, the five metadata entities (`Entities\MediaMetadata`, `ImageMetadata`, `VideoMetadata`, `AudioMetadata`, `DocumentMetadata`), `Http\Resources\PaginationResource`, the bound implementations `Services\CustomerIo\Client` and `Services\Google\Drive`, `Maps` and `Places` (sites use their contracts), and `Support\Csv`.
+- **Q1.** `Pages\BlocksType` and `Pages\BlockLevel` are public and `final`; their constructors and plumbing methods are `@internal`. `Pages\BlockPaths` is `@internal`.
+- **Q2.** `Repositories\Concerns\ChecksSlugs`, `DuplicatesEntities` and `GivesBlockIds` are public; their helper methods are `@internal`.
+- **Q3.** `Panneau\EntitiesRepository` and `SearchableEntitiesRepository` are `@internal final`; only their behaviour is documented. `docs/architecture.md` is reworded where it suggests that a site registers its own adapter.
+- **Q4.** `Entities\Blocks\Concerns\ReadsBlockData` stays `@internal`; a site's block types read `data()`.
+- **Q5.** `Support\OtherLocales` is public and `final`, with `keep()` only.
+- **Q6.** `Repositories\Query\JsonPath` is `@internal`.
+- **Q7.** `Eloquent\MediaReferences` is `final`.
+- **Q8.** `Support` stays public where sites use it. `RegistersBindings` and `AttachToMacroable` are `@internal`; `SyncRelations` is `@deprecated`, removed in 3.0; the dead `array_is_list()` polyfill of `helpers.php` is removed.
+- **Q9.** `ServiceProvider` keeps its public name and becomes `final`; its `boot*()` and `register*()` methods are `@internal`. Public: `MODULES`, `MAKE_STUBS`, `moduleEnabled()`.
+- **Q10.** `PageSlug::pageUrl()`, `isHome()`, `findPage()` and `Resources\Pages::urlField()` are `@internal`; `url()` is the documented way.
+- **Q11, Q12.** `Contracts\Entities\Contactable` and `Contracts\Services\Google\Places\LocationType` are removed before the release candidate, and `folklore:upgrade --check` reports a site that implements either. `Contact` and `Person` stay: decisions/0012 is amended.
+- **Q13.** The 1.x value objects and plumbing classes are `@internal` now, `final` in 3.0.
+- **Q14.** The tests stop subclassing `Upgrade\Checks\RemovedModulesCheck` and `MediasCheck` (`tests/Feature/Upgrade/UpgradeCheckTest.php`), so that they can be `final`.
+- **Q15.** An allow-list test of the public classes (the PUBLIC and DEPRECATED-1.x rows) fails when a class outside it lacks `@internal`. It is also the list for `docs/architecture.md`.
+- **Removals.** The 17 REMOVE files go as listed: organisations (11), the site manager (4), `Contactable` and `LocationType`, with the organisations' migrations and the `roles` table's ([Removed modules](#removed-modules-what-still-ships)). The DEPRECATED-1.x rows stay until 3.0, each with its `@deprecated` tag.
+- **Methods.** As proposed in [Method level](#method-level), with every open choice resolved to `@internal`: `Entities\Image::pendingImage()`, `Models\Page::media()`, `Panneau\Roles\UserRoleStore::modelOf()`, `Pages\BlockRegistry::union()` and `withIds()`.
+
+### Conflicts with the code
+
+Uses found in the sites of the Folklore workspace (2026-12-02) that the decisions above would break. To confirm before the marking lands:
+
+- **Q3.** A site subclasses `Panneau\EntitiesRepository` for its own adapter (it implements Panneau's `Duplicable` on it). In the package, `SearchableEntitiesRepository` extends `EntitiesRepository`, so `EntitiesRepository` can't be `final` without changing that (an internal base class, or composition).
+- **Q1.** A site calls `Pages\BlockPaths::of()` and `map()`, in that adapter and in a trait of its repositories that saves nested blocks. Under the rule, a class a site uses is public.
+- **Q13.** A site builds `Services\CustomerIo\CustomerObject` (`new CustomerObject([...])`) to export objects to Customer.io.
+- **Upgrade tooling.** A site's own one-off command calls `Upgrade\Upgrade::decodeJson()`. `@internal` stands; the site copies the helper.
+
+### Coordinated with laravel-panneau
+
+Decided in laravel-panneau, with changes here:
+
+- The protected properties of Panneau's fields become `@internal`: `Panneau\Fields\Page`, `Pages` and `PageSlug` call setters instead; `Slug::notUnique()` moves to Panneau; a protected `readValue()` replaces the reads of `$resolveUsing`.
+- `Panneau\Resources\Pages` stops overriding Panneau's internal `allFields()`, and `Panneau\Fields\BlockLookups` stops calling `repositoryScope()`.
