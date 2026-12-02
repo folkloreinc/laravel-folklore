@@ -7,6 +7,7 @@ use Folklore\ServiceProvider;
 use Folklore\Tests\Feature\Upgrade\Fixtures\LegacyArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\MediaArticle;
 use Folklore\Tests\Feature\Upgrade\Fixtures\PlainMediaArticle;
+use Folklore\Tests\Feature\Upgrade\Fixtures\UnreadableMediaArticle;
 use Folklore\Tests\TestCase;
 use Folklore\Upgrade\ConfigChange;
 use Folklore\Upgrade\ConfigFile;
@@ -96,6 +97,31 @@ class UpgradeTest extends TestCase
 
         $this->assertSame('medias', $change->value);
         $this->assertSame([LegacyArticle::class.'::data'], $change->locations);
+    }
+
+    public function test_rows_that_cant_be_read_are_skipped_and_noted_when_the_medias_reference_key_is_decided()
+    {
+        $this->seedArticles();
+        $reference = DB::table('upgrade_media_articles')->value('data');
+        DB::table('upgrade_media_articles')->update(['data' => json_encode(['broken' => true])]);
+        $site = $this->siteOf([UnreadableMediaArticle::class]);
+
+        // Only a row that can't be read: the key isn't set, and the plan says why
+        $plan = (new Upgrade)->plan($site);
+        $this->assertNotContains('medias.reference_key', $this->keys($plan));
+        $note = null;
+        foreach ($plan->notes as $finding) {
+            if (str_contains($finding->message, 'could not be read to look for `medias://` references')) {
+                $note = $finding;
+            }
+        }
+        $this->assertNotNull($note);
+        $this->assertSame([UnreadableMediaArticle::class.'::data: 1 rows, The declarations of this row are broken.'], $note->locations);
+
+        // A reference after it is still found
+        DB::table('upgrade_media_articles')->insert(['data' => $reference]);
+        $change = $this->change((new Upgrade)->plan($site), 'medias.reference_key');
+        $this->assertSame([UnreadableMediaArticle::class.'::data'], $change->locations);
     }
 
     public function test_it_keeps_the_1x_urls_of_image_sizes_without_a_2x_image_route()
