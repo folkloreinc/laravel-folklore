@@ -221,8 +221,18 @@ class StoredReferencesCheck implements Check
         $candidates = $column === $model->getKeyName() && in_array($model->getKeyType(), ['int', 'integer'], true)
             ? array_values(array_filter($sample, fn (string $identifier) => ctype_digit($identifier)))
             : $sample;
+        // By id, the integers and the other identifiers are looked up apart: the integers that
+        // match nothing are ids, even when other identifiers of the sample match (#227)
+        $integerCandidates = array_values(array_filter($candidates, fn (string $identifier) => ctype_digit($identifier)));
+        $otherCandidates = array_values(array_filter($candidates, fn (string $identifier) => ! ctype_digit($identifier)));
         try {
-            $found = count($candidates) === 0 ? 0 : $model->newQueryWithoutScopes()->whereIn($column, $candidates)->distinct()->count($column);
+            if ($byId) {
+                $foundIntegers = $this->countFound($model, $column, $integerCandidates);
+                $foundOthers = $this->countFound($model, $column, $otherCandidates);
+                $found = $foundIntegers + $foundOthers;
+            } else {
+                $found = $this->countFound($model, $column, $candidates);
+            }
         } catch (Throwable $e) {
             yield Finding::info("The identifiers of `{$key}://` could not be looked up in `{$class}`: ".$e->getMessage());
             if ($byId) {
@@ -233,9 +243,26 @@ class StoredReferencesCheck implements Check
         }
 
         $where = "`{$class}` by `{$column}`";
+        if ($byId) {
+            $ids = count($integerCandidates) - $foundIntegers;
+            if ($ids > 0) {
+                yield $this->identifiersById($key, $ids, $total, $where, $locations);
+            }
+            $others = count($otherCandidates);
+            if ($foundOthers < $others) {
+                yield Finding::info(
+                    ($others - $foundOthers)." of the {$others} `{$key}://` identifiers read that aren't integers match nothing in {$where}: references to deleted rows, which resolve to null.",
+                    null,
+                    $locations,
+                );
+            }
+
+            return;
+        }
+
         if ($found === 0) {
             yield Finding::breaking(
-                "None of the {$total} `{$key}://` identifiers read match {$where}, which 2.0 maps `{$key}` to.".($numeric && $byId ? ' They look like ids.' : ''),
+                "None of the {$total} `{$key}://` identifiers read match {$where}, which 2.0 maps `{$key}` to.",
                 $this->rewriteFix($key, $numeric),
                 $locations,
             );
@@ -266,6 +293,16 @@ class StoredReferencesCheck implements Check
             $this->rewriteFix($key, true),
             $locations,
         );
+    }
+
+    /**
+     * How many distinct identifiers of a list match a model's column.
+     *
+     * @param  list<string>  $identifiers
+     */
+    protected function countFound(Model $model, string $column, array $identifiers): int
+    {
+        return count($identifiers) === 0 ? 0 : $model->newQueryWithoutScopes()->whereIn($column, $identifiers)->distinct()->count($column);
     }
 
     protected function rewriteFix(string $key, bool $numeric): string
