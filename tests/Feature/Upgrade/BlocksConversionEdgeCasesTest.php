@@ -293,6 +293,36 @@ class BlocksConversionEdgeCasesTest extends BlocksPerModelTestCase
         $this->assertStringContainsString('"style":{}', $raw);
     }
 
+    public function test_an_id_type_or_handle_of_a_blocks_data_that_differs_from_its_row_is_reported_and_kept()
+    {
+        $video = $this->block('video', ['id' => 'dQw4w9WgXcQ', 'url' => 'https://example.com/video']);
+        $handled = $this->block('quote', ['handle' => 'intro', 'legacy_handle' => 'taken', 'quote' => 'Handled'], 'main');
+        $same = $this->block('quote', ['handle' => 'same', 'type' => 'quote', 'quote' => 'Same'], 'same');
+        DB::table('blocks')->where('id', $same)->update(['data' => json_encode(['id' => $same, 'handle' => 'same', 'type' => 'quote', 'quote' => 'Same'])]);
+        $id = DB::table('block_articles')->insertGetId(['data' => json_encode(['blocks' => ['block://'.$video, 'block://'.$handled, 'block://'.$same]])]);
+
+        $conflicts = [$video => ['id' => 'legacy_id'], $handled => ['handle' => 'legacy_handle_2']];
+        $locations = ["block://{$video}: id → legacy_id", "block://{$handled}: handle → legacy_handle_2"];
+        $this->assertSame($conflicts, (new Upgrade)->convertBlocks($this->site(), false)?->conflicts);
+        $note = $this->finding((new Upgrade)->plan($this->site())->notes, 'differs from the row\'s');
+        $this->assertSame(Severity::Todo, $note->severity);
+        $this->assertSame($locations, $note->locations);
+        $finding = $this->finding($this->check(), 'differs from the row\'s');
+        $this->assertSame(Severity::Todo, $finding->severity);
+        $this->assertSame($locations, $finding->locations);
+
+        (new Upgrade)->convertBlocks($this->site(), true);
+
+        $this->assertSame([
+            ['id' => (string) $video, 'type' => 'video', 'url' => 'https://example.com/video', 'legacy_id' => 'dQw4w9WgXcQ'],
+            ['id' => (string) $handled, 'type' => 'quote', 'handle' => 'main', 'legacy_handle' => 'taken', 'quote' => 'Handled', 'legacy_handle_2' => 'intro'],
+            ['id' => (string) $same, 'type' => 'quote', 'handle' => 'same', 'quote' => 'Same'],
+        ], $this->data('block_articles', $id)['blocks']);
+        // Once converted, the rows are not read again
+        $this->assertFalse($this->hasFinding($this->check(), 'differs from the row\'s'));
+        $this->assertSame([], (new Upgrade)->convertBlocks($this->site(), false)?->conflicts);
+    }
+
     public function test_a_reference_to_a_parent_block_is_counted_apart()
     {
         $stack = $this->block('stack');

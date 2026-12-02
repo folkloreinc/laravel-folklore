@@ -21,6 +21,7 @@ final readonly class BlocksConversion
      * @param  array<int, int>  $shared  The blocks referenced more than once, which the conversion would copy: how many times, by id, with the copies converted before.
      * @param  int  $circular  The references to one of their own parent blocks, left out.
      * @param  list<int>  $unreadable  The rows of `blocks` whose data can't be read: the records that reference them are left as they are.
+     * @param  array<int, array<string, string>>  $conflicts  The blocks whose data has an `id`, a `type` or a `handle` that differs from their row's: the key each value is kept under, by key, by id (`Upgrade::keptKeys()`).
      */
     public function __construct(
         public string $model,
@@ -34,6 +35,7 @@ final readonly class BlocksConversion
         public array $shared = [],
         public int $circular = 0,
         public array $unreadable = [],
+        public array $conflicts = [],
     ) {}
 
     /**

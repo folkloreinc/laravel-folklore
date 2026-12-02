@@ -52,6 +52,14 @@ final class BlocksInventory
     public array $unreadable = [];
 
     /**
+     * The rows of `blocks` whose data has an `id`, a `type` or a `handle` that differs from
+     * the row's: the key each value is kept under, by key, by id (`Upgrade::keptKeys()`).
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $keptKeys = [];
+
+    /**
      * The references of blocks to one of their own parents, as `block://1 blocks → block://1`.
      *
      * @var array<string, true>
@@ -266,6 +274,17 @@ final class BlocksInventory
     }
 
     /**
+     * The blocks not converted yet whose data has an `id`, a `type` or a `handle` that
+     * differs from their row's: the key the conversion keeps each value under, by key, by id.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function conflicts(): array
+    {
+        return array_diff_key($this->keptKeys, $this->converted);
+    }
+
+    /**
      * The types of the blocks that the paths reach, with how many blocks, the keys of their
      * data, and the paths that reach them, as `Model attribute.path`.
      *
@@ -345,7 +364,8 @@ final class BlocksInventory
      */
     private function readBlocks(Connection $connection): void
     {
-        $connection->table('blocks')->select(['id', 'type', 'data'])->orderBy('id')->lazyById(Upgrade::CHUNK)
+        $columns = $connection->getSchemaBuilder()->hasColumn('blocks', 'handle') ? ['id', 'type', 'handle', 'data'] : ['id', 'type', 'data'];
+        $connection->table('blocks')->select($columns)->orderBy('id')->lazyById(Upgrade::CHUNK)
             ->each(function (object $row) {
                 $id = self::int($row->id ?? null);
                 $data = Upgrade::blockData($row->data ?? null);
@@ -353,8 +373,11 @@ final class BlocksInventory
                     $this->unreadable[$id] = true;
                     $data = [];
                 }
-                $type = $row->type ?? null;
-                $type = is_string($type) && $type !== '' ? $type : 'block';
+                $kept = Upgrade::keptKeys($id, $row->type ?? null, $row->handle ?? null, $data);
+                if (count($kept) > 0) {
+                    $this->keptKeys[$id] = $kept;
+                }
+                $type = Upgrade::blockType($row->type ?? null);
                 $children = [];
                 $rest = $data;
                 foreach (is_null($this->list) ? ['blocks' => null] : Upgrade::nestedLists(['type' => $type], $this->list) as $path => $nested) {
