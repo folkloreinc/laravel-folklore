@@ -16,7 +16,8 @@ use Throwable;
  * in the JSON of the records that hold them (decisions/0009, 0023, 0026), and
  * `folklore:upgrade` converts those of the pages and of the models that declare blocks.
  * It details what the conversion covers and what it can't: the rows of `blocks_pivot` by
- * owner type, the orphans, the broken references, the shared blocks, the depth and the types.
+ * owner type, the orphans, the broken references, the shared blocks, the data whose `id`,
+ * `type` or `handle` differs from its row's, the depth and the types.
  * It also reports the deprecated `site.pages.blocks`, and the schemas that can't be read.
  */
 class BlocksCheck implements Check
@@ -80,6 +81,10 @@ class BlocksCheck implements Check
         yield from $this->uncovered($inventory);
         yield from $this->broken($inventory);
         yield from $this->shared($inventory);
+        $conflicts = $inventory->conflicts();
+        if (count($conflicts) > 0) {
+            yield self::conflicts($conflicts);
+        }
         yield from $this->depths($inventory);
         yield from $this->types($site, $inventory);
         yield from $this->lost($inventory);
@@ -113,6 +118,26 @@ class BlocksCheck implements Check
             count($ids).' rows of `blocks` have data that can\'t be read (a truncated JSON, or not an object): the records that reference them are not converted, rather than get empty blocks.',
             'Repair their `data` (a JSON encoded twice is read), then run `folklore:upgrade` again. '.self::KEEP_TABLES,
             array_map(fn (int $id) => "block://{$id}", array_slice($ids, 0, BlocksInventory::SAMPLE)),
+        );
+    }
+
+    /**
+     * The rows of `blocks` whose data has an `id`, a `type` or a `handle` that differs from
+     * the row's: the conversion keeps these values under another key.
+     *
+     * @param  array<int, array<string, string>>  $conflicts  The key each value is kept under, by key, by id (`Upgrade::keptKeys()`).
+     */
+    public static function conflicts(array $conflicts): Finding
+    {
+        $locations = [];
+        foreach (array_slice($conflicts, 0, BlocksInventory::SAMPLE, true) as $id => $kept) {
+            $locations[] = "block://{$id}: ".implode(', ', array_map(fn (string $key, string $under) => "{$key} → {$under}", array_keys($kept), $kept));
+        }
+
+        return Finding::todo(
+            count($conflicts).' rows of `blocks` have an `id`, a `type` or a `handle` in their data that differs from the row\'s: the conversion sets these keys from the row, and keeps the values of the data under another key.',
+            'Declare these keys in the `blockSchema()` of the blocks\' types, and read them where the site read the data\'s own `id`, `type` or `handle`; or rename the keys in the data of `blocks` before converting.',
+            $locations,
         );
     }
 
