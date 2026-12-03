@@ -4,11 +4,9 @@ namespace Folklore\Tests\Feature\Modules;
 
 use Folklore\Contracts\Repositories\Blocks;
 use Folklore\Contracts\Repositories\Medias;
-use Folklore\Contracts\Repositories\Organisations;
 use Folklore\Contracts\Repositories\Pages;
 use Folklore\Contracts\Repositories\Users;
 use Folklore\Contracts\Services\Google\Maps;
-use Folklore\Contracts\Site\Factory as SiteFactory;
 use Folklore\Http\Middleware\LocalMiddleware;
 use Folklore\Mediatheque\Models\File as MediathequeFile;
 use Folklore\Mediatheque\Models\Media as MediathequeMedia;
@@ -76,7 +74,7 @@ class ModulesOffTest extends TestCase
 
     public function test_no_module_repository_is_bound()
     {
-        foreach ([Users::class, Medias::class, Pages::class, Blocks::class, Organisations::class] as $contract) {
+        foreach ([Users::class, Medias::class, Pages::class, Blocks::class] as $contract) {
             $this->assertFalse($this->app->bound($contract), "{$contract} is bound.");
         }
     }

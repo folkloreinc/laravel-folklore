@@ -25,9 +25,6 @@ class ModulesCheck implements Check
     {
         $used = ModuleUsage::of($site);
         foreach (array_keys(ServiceProvider::MODULES) as $module) {
-            if (in_array($module, RemovedModulesCheck::MODULES, true)) {
-                continue;
-            }
             $locations = $used[$module] ?? [];
             $enabled = $site->moduleEnabled($module);
             if (count($locations) > 0 && ! $enabled) {

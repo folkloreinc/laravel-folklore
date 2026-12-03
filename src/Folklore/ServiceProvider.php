@@ -44,7 +44,6 @@ use Folklore\Pages\PagesModelsDiscovery;
 use Folklore\Panneau\PanneauServiceProvider;
 use Folklore\Repositories\Blocks;
 use Folklore\Repositories\Medias;
-use Folklore\Repositories\Organisations;
 use Folklore\Repositories\Pages;
 use Folklore\Repositories\Users;
 use Folklore\Routing\UrlGeneratorMixin;
@@ -53,7 +52,6 @@ use Folklore\Services\CustomerIo\MailTransport;
 use Folklore\Services\Google\Drive;
 use Folklore\Services\Google\Maps;
 use Folklore\Services\Google\Places;
-use Folklore\Site\Manager as SiteManager;
 use Folklore\Support\Concerns\RegistersBindings;
 use Folklore\Support\Csv;
 use Folklore\Support\OffsetPaginator;
@@ -119,8 +117,6 @@ class ServiceProvider extends BaseServiceProvider
             // conflicts with the releases below 5.0.0-alpha.31, which moved some blocks on save.
             'Panneau\\Contracts\\Repositories\\PreloadsFields' => 'folklore/laravel-panneau ^5.0.0-alpha.31',
         ],
-        'organisations' => [],
-        'sites' => [],
         'http' => [],
         'assets' => [],
         'customerio' => [],
@@ -147,10 +143,6 @@ class ServiceProvider extends BaseServiceProvider
 
         if ($this->moduleEnabled('panneau')) {
             $this->app->register(PanneauServiceProvider::class);
-        }
-
-        if ($this->moduleEnabled('sites')) {
-            $this->registerSite();
         }
 
         if ($this->moduleEnabled('customerio') && $this->app['config']->get('services.customerio') !== null) {
@@ -264,13 +256,6 @@ class ServiceProvider extends BaseServiceProvider
             );
         }
 
-        if ($this->moduleEnabled('organisations')) {
-            $this->app->bind(
-                Contracts\Repositories\Organisations::class,
-                Organisations::class
-            );
-        }
-
         // The site's repositories, by contract: `app.repositories` (1.x), then
         // `site.repositories`, which `folklore:install` writes
         foreach (['app.repositories', 'site.repositories'] as $key) {
@@ -331,15 +316,6 @@ class ServiceProvider extends BaseServiceProvider
     protected function bootPages(): void
     {
         JsonData::map(['page' => Page::pageModel()]);
-    }
-
-    protected function registerSite()
-    {
-        $this->app->singleton(Contracts\Site\Factory::class, function ($app) {
-            return new SiteManager($app);
-        });
-
-        $this->app->alias(Contracts\Site\Factory::class, SiteManager::class);
     }
 
     /**

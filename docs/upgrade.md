@@ -28,7 +28,7 @@ It reads the site's code as text (`app`, `config`, `routes`, `resources/views`, 
 | Check | What it finds |
 |---|---|
 | Modules | The modules the site uses and that are off: the classes of each module, and what the 1.1 service provider did for every site: the `routeForReactRouter` macro and the `csv` and `pixel` responses (unless the site defines them itself), the `repository` auth provider, the Customer.io client and transport, the PubNub driver. The commands that 2.0 registers only with their module, `assets:view` and `users:create`, called from the code or run by the deployment and build files (`php artisan assets:view` in `Envoy.blade.php`): without the module, the build fails |
-| Removed modules | The site manager, organisations, PubSubHubbub, Panneau 1.x's fields and resources (not the classes of 2.0's plugin, in the same namespace). Without Panneau 5, the 1.x fields `Blocks`, `Page` and `PageSlug` and the 1.x resource `Medias`, whose names are Panneau 5's in 2.0. The `Contact`, `Person` and `Contactable` contracts are kept: the `customerio` module reads a customer's email and phone through `Contact`. As to do: the calls to `PageSlug::setRoutesResolver()`, which does nothing in 2.0 |
+| Removed modules | The site manager, organisations, PubSubHubbub, the `Contactable` and `LocationType` contracts, Panneau 1.x's fields and resources (not the classes of 2.0's plugin, in the same namespace). Without Panneau 5, the 1.x fields `Blocks`, `Page` and `PageSlug` and the 1.x resource `Medias`, whose names are Panneau 5's in 2.0. The `Contact` and `Person` contracts are kept: the `customerio` module reads a customer's email and phone through `Contact`. As to do: the calls to `PageSlug::setRoutesResolver()`, which does nothing in 2.0 |
 | Packages | The packages that 1.1 required and that the site needs without requiring them: the modules' packages, `laravel-locale` for the view composers, Guzzle, `google/apiclient` for the services, and `parsecsv/php-parsecsv` (`^1.3`) for the CSV export of Google Drive: the lines that name the `Drive` service or its contract, or call `loadCsvFromSheetUrl()`, which fails with `Class "ParseCsv\Csv" not found` without it |
 | Panneau contracts | Site code that uses `Panneau\Contracts\ResourceItem` or `Repository`, which Folklore's entities and repositories no longer implement, the site's contracts that extend them included, and the `use` statements of them that the Rector set leaves unused |
 | JSON references in the code | Models that replace the `JsonDataCast` of their Folklore model with a plain `json` cast, and code that writes `scheme://id` references itself (`'media://'.$id`). As info: code with the key in a variable (`$key.'://'.$id`), which may build URLs, and the `sync()` calls of that code and of the classes that use it or extend it |
@@ -92,7 +92,7 @@ The rest of "What changes" isn't mechanical (image sizes as presets, `getMetadat
 | `repository` auth provider and Fortify callbacks always registered | Auth module |
 | The mediatheque's model contracts rebound by the package | `config('mediatheque.models')` |
 | Global paginator page resolver override | Removed: `OffsetPaginator` resolves its own offset |
-| Site manager, organisations, PubSubHubbub | Removed |
+| Site manager, organisations (and the `roles` table), PubSubHubbub, the `Contactable` and `LocationType` contracts | Removed |
 
 ### API
 
