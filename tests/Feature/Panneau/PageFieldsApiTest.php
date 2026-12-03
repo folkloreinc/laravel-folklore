@@ -559,16 +559,14 @@ class PageFieldsApiTest extends PanneauTestCase
             if (isset($blocks['type'], $blocks['id']) && is_string($blocks['id'])) {
                 $blocks['id'] = '{block}';
             }
-            if (isset($blocks['media']) && is_array($blocks['media'])) {
-                ksort($blocks['media']);
-                // The name of the temporary file the image was ingested from
-                if (isset($blocks['media']['metadata']['filename'])) {
-                    $blocks['media']['metadata']['filename'] = '{filename}';
-                }
-                // MySQL and PostgreSQL give the keys of a JSON column in another order
-                if (isset($blocks['media']['metadata']) && is_array($blocks['media']['metadata'])) {
-                    ksort($blocks['media']['metadata']);
-                }
+            // The name of the temporary file the image was ingested from
+            if (isset($blocks['media']['metadata']['filename'])) {
+                $blocks['media']['metadata']['filename'] = '{filename}';
+            }
+            // Regardless of the order of keys, which MySQL and PostgreSQL don't keep in a JSON
+            // column; lists keep theirs
+            if (! array_is_list($blocks)) {
+                ksort($blocks);
             }
 
             return array_map($normalize, $blocks);

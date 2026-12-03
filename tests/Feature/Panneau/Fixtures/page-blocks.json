@@ -1,22 +1,20 @@
 [
     {
+        "body": "Texte",
         "id": "{block}",
-        "type": "text",
-        "body": "Texte"
+        "type": "text"
     },
     {
         "id": "{block}",
-        "type": "section",
         "section": {
             "id": "999"
-        }
+        },
+        "type": "section"
     },
     {
         "id": "{block}",
-        "type": "image",
         "image": {
             "id": "{image 1}",
-            "resource": "images",
             "label": "Image 1",
             "media": {
                 "metadata": {
@@ -33,24 +31,24 @@
                 "type": "image",
                 "url": "/storage/image/{image 1}/original.png"
             },
+            "resource": "images",
             "transform": {
                 "crop": {
-                    "x": 0,
-                    "y": 0,
+                    "height": 1,
                     "width": 1,
-                    "height": 1
+                    "x": 0,
+                    "y": 0
                 },
                 "rotate": 90
             }
-        }
+        },
+        "type": "image"
     },
     {
         "id": "{block}",
-        "type": "gallery",
         "images": [
             {
                 "id": "{image 1}",
-                "resource": "images",
                 "label": "Image 1",
                 "media": {
                     "metadata": {
@@ -66,11 +64,11 @@
                     "thumbnailUrl": "http://localhost/img/{signature}/w480/media/{image 1}.png",
                     "type": "image",
                     "url": "/storage/image/{image 1}/original.png"
-                }
+                },
+                "resource": "images"
             },
             {
                 "id": "{image 2}",
-                "resource": "images",
                 "label": "Image 2",
                 "media": {
                     "metadata": {
@@ -86,19 +84,18 @@
                     "thumbnailUrl": "http://localhost/img/{signature}/w480/media/{image 2}.png",
                     "type": "image",
                     "url": "/storage/image/{image 2}/original.png"
-                }
+                },
+                "resource": "images"
             }
-        ]
+        ],
+        "type": "gallery"
     },
     {
         "id": "{block}",
-        "type": "partners",
         "partners": [
             {
-                "name": "Un",
                 "logo": {
                     "id": "{image 2}",
-                    "resource": "images",
                     "label": "Image 2",
                     "media": {
                         "metadata": {
@@ -115,39 +112,38 @@
                         "type": "image",
                         "url": "/storage/image/{image 2}/original.png"
                     },
+                    "resource": "images",
                     "transform": {
                         "crop": {
-                            "x": 0,
-                            "y": 0,
+                            "height": 1,
                             "width": 1,
-                            "height": 1
+                            "x": 0,
+                            "y": 0
                         },
                         "rotate": 90
                     }
-                }
+                },
+                "name": "Un"
             },
             {
-                "name": "Deux",
                 "logo": {
                     "id": "gone"
-                }
+                },
+                "name": "Deux"
             }
-        ]
+        ],
+        "type": "partners"
     },
     {
-        "id": "{block}",
-        "type": "cards",
         "cards": [
             {
-                "type": "quote",
-                "body": "Citation"
+                "body": "Citation",
+                "type": "quote"
             },
             {
-                "type": "card",
                 "images": [
                     {
                         "id": "{image 2}",
-                        "resource": "images",
                         "label": "Image 2",
                         "media": {
                             "metadata": {
@@ -163,20 +159,20 @@
                             "thumbnailUrl": "http://localhost/img/{signature}/w480/media/{image 2}.png",
                             "type": "image",
                             "url": "/storage/image/{image 2}/original.png"
-                        }
+                        },
+                        "resource": "images"
                     }
-                ]
+                ],
+                "type": "card"
             }
-        ]
+        ],
+        "id": "{block}",
+        "type": "cards"
     },
     {
-        "id": "{block}",
-        "type": "hero",
         "hero": {
-            "title": "Titre",
             "background": {
                 "id": "{image 1}",
-                "resource": "images",
                 "label": "Image 1",
                 "media": {
                     "metadata": {
@@ -192,34 +188,30 @@
                     "thumbnailUrl": "http://localhost/img/{signature}/w480/media/{image 1}.png",
                     "type": "image",
                     "url": "/storage/image/{image 1}/original.png"
-                }
-            }
-        }
+                },
+                "resource": "images"
+            },
+            "title": "Titre"
+        },
+        "id": "{block}",
+        "type": "hero"
     },
     {
-        "id": "{block}",
-        "type": "stack",
-        "title": "Pile",
         "blocks": [
             {
                 "id": "{block}",
-                "type": "section",
                 "section": {
                     "id": "1",
                     "label": "Rubrique"
-                }
+                },
+                "type": "section"
             },
             {
-                "id": "{block}",
-                "type": "stack",
-                "title": "Sous-pile",
                 "blocks": [
                     {
                         "id": "{block}",
-                        "type": "image",
                         "image": {
                             "id": "{image 2}",
-                            "resource": "images",
                             "label": "Image 2",
                             "media": {
                                 "metadata": {
@@ -236,19 +228,27 @@
                                 "type": "image",
                                 "url": "/storage/image/{image 2}/original.png"
                             },
+                            "resource": "images",
                             "transform": {
                                 "crop": {
-                                    "x": 0,
-                                    "y": 0,
+                                    "height": 1,
                                     "width": 1,
-                                    "height": 1
+                                    "x": 0,
+                                    "y": 0
                                 },
                                 "rotate": 90
                             }
-                        }
+                        },
+                        "type": "image"
                     }
-                ]
+                ],
+                "id": "{block}",
+                "title": "Sous-pile",
+                "type": "stack"
             }
-        ]
+        ],
+        "id": "{block}",
+        "title": "Pile",
+        "type": "stack"
     }
 ]
