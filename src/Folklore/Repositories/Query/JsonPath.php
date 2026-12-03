@@ -10,6 +10,8 @@ use Illuminate\Database\Query\Grammars\PostgresGrammar;
  * A value in a JSON column, as text, for a sort or a search: `data->title->fr`. On
  * PostgreSQL, the column is read as `jsonb`, so that a column of text works too, as the
  * `data` of the pages table is.
+ *
+ * @internal
  */
 final class JsonPath implements Expression
 {

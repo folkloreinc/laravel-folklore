@@ -21,7 +21,7 @@ use InvalidArgumentException;
  * `site.pages.blocks`, where alphas of 2.0 declared them, is read while `site.blocks.types`
  * is empty, and is deprecated.
  */
-class BlockRegistry
+final class BlockRegistry
 {
     /**
      * The key of the block types and their depth.
@@ -31,12 +31,16 @@ class BlockRegistry
     /**
      * The deprecated key of the block types and their depth, read while `site.blocks.types`
      * is empty.
+     *
+     * @internal
      */
     public const DEPRECATED_CONFIG = 'site.pages.blocks';
 
     /**
      * The properties of every type, beside its own: written by the union (`type`) and by
      * the repositories (`id`).
+     *
+     * @internal
      */
     public const COMMON_PROPERTIES = ['id', 'handle'];
 
@@ -52,6 +56,9 @@ class BlockRegistry
      */
     private array $unions = [];
 
+    /**
+     * @internal
+     */
     public function __construct(
         private readonly Repository $config,
     ) {}
@@ -59,6 +66,8 @@ class BlockRegistry
     /**
      * The key the types and the depth are read from: `site.blocks`, or the deprecated
      * `site.pages.blocks` when only it has types. When both have types, `site.blocks` wins.
+     *
+     * @internal
      */
     public static function configKey(Repository $config): string
     {
@@ -115,6 +124,8 @@ class BlockRegistry
      * all the types by default.
      *
      * @param  list<string>|null  $types  The types offered at this level; those of the blocks of a block are their type's.
+     *
+     * @internal
      */
     public function union(int $level = 1, ?int $depth = null, ?array $types = null): ?UnionType
     {
@@ -182,6 +193,8 @@ class BlockRegistry
      *
      * @param  array<array-key, mixed>  $blocks
      * @return array<array-key, mixed>
+     *
+     * @internal
      */
     public function withIds(array $blocks): array
     {

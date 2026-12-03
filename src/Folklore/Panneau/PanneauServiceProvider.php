@@ -10,8 +10,10 @@ use Panneau\Repositories\RepositoryAdapters;
 /**
  * The panneau module: the Panneau 5 plugin, registered by the package's service provider
  * when `site.modules.panneau` is on (docs/decisions/0018).
+ *
+ * @internal
  */
-class PanneauServiceProvider extends ServiceProvider
+final class PanneauServiceProvider extends ServiceProvider
 {
     public function register(): void
     {

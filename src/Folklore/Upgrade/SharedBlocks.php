@@ -8,8 +8,10 @@ use RuntimeException;
  * Blocks referenced more than once: converting them copies each one into every record that
  * references it, with the same id (docs/decisions/0026). `folklore:upgrade` refuses unless
  * `--copy-shared-blocks` is given.
+ *
+ * @internal
  */
-class SharedBlocks extends RuntimeException
+final class SharedBlocks extends RuntimeException
 {
     /**
      * @param  array<int, int>  $shared  How many times each block is referenced, by id.

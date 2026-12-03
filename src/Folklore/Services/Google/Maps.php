@@ -7,6 +7,9 @@ use Folklore\Contracts\Services\Google\Maps\Position as PositionContract;
 use Folklore\Services\Google\Maps\Position;
 use Folklore\Support\Concerns\MakesRequests;
 
+/**
+ * @internal
+ */
 class Maps implements ServicesMapsContract
 {
     use MakesRequests;

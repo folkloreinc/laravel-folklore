@@ -6,17 +6,6 @@ use Folklore\Contracts\Entities\HasModel;
 use Folklore\Contracts\Entities\ToEntity;
 use Illuminate\Database\Eloquent\Model;
 
-if (! function_exists('array_is_list')) {
-    function array_is_list(array $arr)
-    {
-        if ($arr === []) {
-            return true;
-        }
-
-        return array_keys($arr) === range(0, count($arr) - 1);
-    }
-}
-
 if (! function_exists('to_entity')) {
     function to_entity($entity)
     {

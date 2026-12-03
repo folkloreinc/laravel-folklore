@@ -10,6 +10,8 @@ use Folklore\JsonData\Schema\ConfigLocaleResolver;
  * config (docs/json-data.md, "Schemas"). The default locale is laravel-json-data's:
  * `json-data.default_locale`, else `app.locale` when it is one of the locales, else the
  * first one.
+ *
+ * @internal
  */
 final class SiteLocaleResolver extends ConfigLocaleResolver
 {

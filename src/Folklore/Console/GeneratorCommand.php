@@ -6,6 +6,9 @@ use Illuminate\Console\GeneratorCommand as BaseGeneratorCommand;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
+/**
+ * @internal
+ */
 abstract class GeneratorCommand extends BaseGeneratorCommand
 {
     /**

@@ -31,8 +31,10 @@ use RuntimeException;
  * them; `--dry-run` says what it would do, and `--data-only` leaves `config/site.php`, for
  * the databases of the site's environments. `--schemas` converts the 1.x JSON
  * declarations of the site's models to `jsonDataSchema()`, instead.
+ *
+ * @internal
  */
-class UpgradeCommand extends Command
+final class UpgradeCommand extends Command
 {
     use ConfirmableTrait;
 

@@ -57,6 +57,8 @@ class Page extends Model implements HasJsonDataSchema, ToEntity
     /**
      * `Json::media()` with the medias module, or else the 1.x reference of the `medias`
      * relation of `HasMedias`.
+     *
+     * @internal
      */
     protected static function media(): Type
     {

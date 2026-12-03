@@ -131,6 +131,8 @@ class Users extends Entities implements UsersContract
      * The model whose auth identifier is `$identifier`, within the repository's query context.
      *
      * @param  mixed  $identifier
+     *
+     * @internal
      */
     protected function findModelByAuthIdentifier($identifier): ?Model
     {
@@ -148,6 +150,8 @@ class Users extends Entities implements UsersContract
      * without one.
      *
      * @param  Closure(): ?Model  $retrieve
+     *
+     * @internal
      */
     protected function whileRetrievingAuthUser(Closure $retrieve): ?Model
     {

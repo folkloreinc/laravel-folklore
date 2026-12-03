@@ -14,8 +14,10 @@ use SplFileInfo;
  * The site that `folklore:upgrade --check` looks at: its code, read as text so that a
  * class that no longer loads in 2.0 is still found, its config, and its database through
  * its models, which are loaded in a child process first (IsolatedLoader).
+ *
+ * @internal
  */
-class Site
+final class Site
 {
     /**
      * The paths read by default, from the site's base path.

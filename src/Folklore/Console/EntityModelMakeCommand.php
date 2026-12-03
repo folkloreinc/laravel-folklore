@@ -5,8 +5,11 @@ namespace Folklore\Console;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputOption;
 
+/**
+ * @internal
+ */
 #[AsCommand(name: 'make:entity-model')]
-class EntityModelMakeCommand extends GeneratorCommand
+final class EntityModelMakeCommand extends GeneratorCommand
 {
     /**
      * The console command name.
@@ -14,17 +17,6 @@ class EntityModelMakeCommand extends GeneratorCommand
      * @var string
      */
     protected $name = 'make:entity-model';
-
-    /**
-     * The name of the console command.
-     *
-     * This name is used to identify the command during lazy loading.
-     *
-     * @var string|null
-     *
-     * @deprecated
-     */
-    protected static $defaultName = 'make:entity-model';
 
     /**
      * The console command description.

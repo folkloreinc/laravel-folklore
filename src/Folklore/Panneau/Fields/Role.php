@@ -40,6 +40,8 @@ class Role extends Select
      * The roles, by id, with their label of the config.
      *
      * @return array<string, string>
+     *
+     * @internal
      */
     protected static function roles(): array
     {
@@ -60,6 +62,8 @@ class Role extends Select
 
     /**
      * Whether the roles module of `laravel-panneau` is on.
+     *
+     * @internal
      */
     protected static function rolesModule(): bool
     {

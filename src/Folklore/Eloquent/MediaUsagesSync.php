@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * attached otherwise (`attachMedia()`) stay (laravel-mediatheque's decisions/0020). It is
  * set with `JsonData::syncUsing()` when the mediatheque is installed (docs/json-data.md,
  * "Syncing").
+ *
+ * @internal
  */
 final class MediaUsagesSync
 {

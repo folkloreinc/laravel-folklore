@@ -6,6 +6,8 @@ namespace Folklore\Upgrade;
  * What `folklore:upgrade` converts in the JSON of the models that hold blocks (docs/decisions/0023,
  * 0026): the `block://` and `blocks://` references of their blocks into the blocks' objects, and
  * the `parent://` references of the pages into `page://`.
+ *
+ * @internal
  */
 final readonly class BlocksConversion
 {

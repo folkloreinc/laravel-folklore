@@ -137,6 +137,8 @@ class Image extends Media implements ImageContract
     /**
      * The laravel-image builder for this image with its transform and filters, or null when
      * laravel-image can't render it, or its transform is invalid.
+     *
+     * @internal
      */
     public function pendingImage(mixed $filters = null): ?PendingImage
     {

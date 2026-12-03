@@ -143,6 +143,8 @@ class Pages extends Resource
     /**
      * The URL of the page in the locale of the request, read-only: the subtitle of its items.
      * `null` when the site has no route for it.
+     *
+     * @internal
      */
     protected function urlField(): Field
     {
@@ -241,6 +243,8 @@ class Pages extends Resource
      *
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
+     *
+     * @internal
      */
     protected function withOtherLocales(object $item, array $values): array
     {

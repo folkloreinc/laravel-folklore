@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * from its `BlockLevel`, and restricts them itself, as the nested `Blocks` field of its
  * Panneau type does.
  */
-class BlocksType extends ListType
+final class BlocksType extends ListType
 {
     /**
      * The types offered, or null for all of them.
@@ -41,6 +41,8 @@ class BlocksType extends ListType
     /**
      * @param  int  $level  The level of the blocks of this list, from 1 for a model's list.
      * @param  int  $deepest  The deepest level of blocks, counted from the model's list.
+     *
+     * @internal
      */
     public function __construct(
         private readonly BlockRegistry $registry,
@@ -91,17 +93,25 @@ class BlocksType extends ListType
 
     /**
      * The levels of blocks the list holds, from 1 for its own blocks.
+     *
+     * @internal
      */
     public function getDepth(): int
     {
         return max(0, $this->deepest - $this->level + 1);
     }
 
+    /**
+     * @internal
+     */
     public function getLevel(): int
     {
         return $this->level;
     }
 
+    /**
+     * @internal
+     */
     public function getDeepest(): int
     {
         return $this->deepest;
@@ -112,6 +122,8 @@ class BlocksType extends ListType
      * `exceptTypes()` keep, but a type that holds blocks below the depth.
      *
      * @return list<string>
+     *
+     * @internal
      */
     public function getTypes(): array
     {
@@ -139,6 +151,8 @@ class BlocksType extends ListType
 
     /**
      * @return list<string>|null
+     *
+     * @internal
      */
     public function getOnlyTypes(): ?array
     {
@@ -147,6 +161,8 @@ class BlocksType extends ListType
 
     /**
      * @return list<string>
+     *
+     * @internal
      */
     public function getExceptTypes(): array
     {
@@ -155,6 +171,8 @@ class BlocksType extends ListType
 
     /**
      * The union of the types offered, or any value when none is, as below the depth.
+     *
+     * @internal
      */
     public function getOf(): Type
     {
@@ -175,6 +193,8 @@ class BlocksType extends ListType
      *
      * @param  array<array-key, mixed>  $blocks
      * @return array<array-key, mixed>
+     *
+     * @internal
      */
     public function withIds(array $blocks): array
     {
@@ -187,6 +207,8 @@ class BlocksType extends ListType
      *
      * @param  array<array-key, mixed>  $blocks
      * @return array<array-key, mixed>
+     *
+     * @internal
      */
     public function withNewIds(array $blocks): array
     {

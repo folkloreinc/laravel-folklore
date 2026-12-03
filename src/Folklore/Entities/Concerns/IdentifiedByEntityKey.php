@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * The id of an entity backed by a model: the model's entity key, the value its repository
  * finds by (docs/decisions/0015).
+ *
+ * @internal
  */
 trait IdentifiedByEntityKey
 {

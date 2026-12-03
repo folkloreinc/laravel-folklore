@@ -11,8 +11,10 @@ use RuntimeException;
  * or adds it, and leaves the rest of the file, its comments and its layout, as it is. It
  * only replaces a literal (`false`, `'media'`), and only writes under an array literal: a
  * value such as `env(...)` or a variable is the site's, and `set()` refuses it.
+ *
+ * @internal
  */
-class ConfigFile
+final class ConfigFile
 {
     public function __construct(protected string $code) {}
 

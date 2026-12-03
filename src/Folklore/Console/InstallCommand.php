@@ -25,8 +25,10 @@ use Throwable;
  * It skips a file that exists, and reports a class of the site that doesn't extend the
  * package's yet, without rewriting it: it can run again to add a resource later. A value of
  * `config/site.php` that the site set is kept.
+ *
+ * @internal
  */
-class InstallCommand extends Command
+final class InstallCommand extends Command
 {
     /**
      * The standard resources, which `--only` chooses among.

@@ -6,6 +6,9 @@ use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 
+/**
+ * @internal
+ */
 trait ComposesRoutes
 {
     public function composeRoutesByNames($routesNames, $options = []): array

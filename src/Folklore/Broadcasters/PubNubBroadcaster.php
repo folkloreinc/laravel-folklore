@@ -10,6 +10,9 @@ use Illuminate\Support\Str;
 use PubNub\PubNub;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
+/**
+ * @internal
+ */
 class PubNubBroadcaster extends Broadcaster
 {
     /**

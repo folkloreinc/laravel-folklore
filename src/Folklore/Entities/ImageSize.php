@@ -30,6 +30,8 @@ class ImageSize implements ImageSizeContract
      * The types of the formats of 1.x URLs.
      *
      * @var array<string, string>
+     *
+     * @internal
      */
     protected const LEGACY_MIMES = [
         'gif' => 'image/gif',
@@ -61,23 +63,36 @@ class ImageSize implements ImageSizeContract
 
     protected $dimension;
 
+    /**
+     * @internal
+     */
     protected ?ImageVariant $variant = null;
 
+    /**
+     * @internal
+     */
     protected bool $resolved = false;
 
     /**
      * The definition of the size in `image.sizes`, in the legacy mode.
      *
      * @var array<mixed>|null
+     *
+     * @internal
      */
     protected ?array $legacySize = null;
 
+    /**
+     * @internal
+     */
     protected bool $legacySizeResolved = false;
 
     /**
      * The dimensions of the size, in the legacy mode.
      *
      * @var array{width: int, height: int}|null
+     *
+     * @internal
      */
     protected ?array $legacyDimension = null;
 
@@ -184,6 +199,8 @@ class ImageSize implements ImageSizeContract
     /**
      * The variant of the preset, or null when laravel-image can't build it: no files, a
      * source without dimensions, or an unknown preset.
+     *
+     * @internal
      */
     protected function variant(): ?ImageVariant
     {
@@ -209,6 +226,8 @@ class ImageSize implements ImageSizeContract
     /**
      * The 1.x URL of the size, as 1.1 made it: the original's path with the image's filters,
      * the size (but `original`) and the format, on `app.image_url`. An SVG keeps its URL.
+     *
+     * @internal
      */
     protected function legacyUrl(string $original): string
     {
@@ -238,6 +257,8 @@ class ImageSize implements ImageSizeContract
 
     /**
      * The format given, or the size's in `image.sizes`.
+     *
+     * @internal
      */
     protected function legacyFormat(): ?string
     {
@@ -250,6 +271,8 @@ class ImageSize implements ImageSizeContract
      * The definition of the size in `image.sizes`, by its id or its name.
      *
      * @return array<mixed>|null
+     *
+     * @internal
      */
     protected function legacySize(): ?array
     {
@@ -272,6 +295,8 @@ class ImageSize implements ImageSizeContract
      * `height` as they are, `maxWidth` and `maxHeight` within the original's dimensions.
      *
      * @return array{width: int, height: int}
+     *
+     * @internal
      */
     protected function legacyDimension(): array
     {
@@ -314,6 +339,8 @@ class ImageSize implements ImageSizeContract
 
     /**
      * A number of a size's definition, or null.
+     *
+     * @internal
      */
     protected static function legacyNumber(mixed $value): int|float|null
     {

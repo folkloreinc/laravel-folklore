@@ -18,6 +18,8 @@ final class BlockLevel
     /**
      * @param  int  $level  The level, from 1 for the blocks of a model's list.
      * @param  int  $depth  The deepest level.
+     *
+     * @internal
      */
     public function __construct(
         private readonly BlockRegistry $registry,
@@ -43,6 +45,8 @@ final class BlockLevel
 
     /**
      * Whether the type asked for blocks deeper than the depth, where it isn't offered.
+     *
+     * @internal
      */
     public function exceeded(): bool
     {

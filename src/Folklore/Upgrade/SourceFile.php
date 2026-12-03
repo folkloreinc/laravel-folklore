@@ -5,6 +5,8 @@ namespace Folklore\Upgrade;
 /**
  * A PHP file of the site, read line by line, without its comment lines: PHP's, those of a
  * shell or YAML file (`#`), and Blade's (`{{-- --}}`).
+ *
+ * @internal
  */
 final readonly class SourceFile
 {

@@ -15,6 +15,8 @@ use Illuminate\Support\Collection;
  *
  * @deprecated With the 1.x declarations, until 3.0: a model declares its JSON columns with
  * `jsonDataSchema()`.
+ *
+ * @internal
  */
 final class LegacyJsonDataDeclarations
 {

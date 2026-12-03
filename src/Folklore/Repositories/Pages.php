@@ -157,6 +157,8 @@ class Pages extends Entities implements ChecksSlugs, DuplicatesEntities, PagesRe
 
     /**
      * A translatable value of the page's data, in a locale: `data->title->fr`.
+     *
+     * @internal
      */
     protected function dataColumn(string $key, string $locale): JsonPath
     {
@@ -167,6 +169,8 @@ class Pages extends Entities implements ChecksSlugs, DuplicatesEntities, PagesRe
      * The locales of the site, which titles are searched in.
      *
      * @return list<string>
+     *
+     * @internal
      */
     protected function locales(): array
     {
