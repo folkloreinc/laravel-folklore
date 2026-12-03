@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.20] - 2026-12-02
+
+The public API of 2.0 marked, with the classes outside it made `final`; the `organisations`, `sites` and `pubsubhubbub` modules removed; `Blocks` built on the single traversal of nested fields of `folklore/laravel-panneau` 5.0.0-alpha.36, which serializes the relations, media and links inside blocks as references; the pages repository filling a page from its model's schema; downloads of medias from a URL limited to allowed hosts; `folklore:upgrade --data-only`, and fixes to `folklore:upgrade`. The `panneau` module needs `folklore/laravel-panneau` 5.0.0-alpha.36 or later: run `composer require folklore/laravel-panneau:^5.0.0-alpha.36`. Breaking changes since alpha.19 are listed first.
+
 ### Breaking changes
 
 - The public API is marked ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211)): see **Changed**. These classes are now `final`, and a subclass of them fails to load: `ServiceProvider`, `Exceptions\ModuleRequirementMissing`, `Pages\BlockRegistry`, `Pages\BlocksType`, `Pages\PageRoutes`, `Pages\InvalidBlockSchema`, `Panneau\BlockTypes`, `Panneau\Fields\Pages`, the console commands (`daemon:restart`, `folklore:install`, `folklore:upgrade`, `users:create`, `assets:view` and the `make:*` commands; their names and options are the API), and the internal classes of the upgrade tooling and of the modules' plumbing (`Pages\PagesModelsDiscovery`, `Panneau\PanneauServiceProvider`).
@@ -426,7 +430,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.19...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.20...v2.x
+[2.0.0-alpha.20]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.20
 [2.0.0-alpha.19]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.19
 [2.0.0-alpha.18]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.18
 [2.0.0-alpha.17]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.17
