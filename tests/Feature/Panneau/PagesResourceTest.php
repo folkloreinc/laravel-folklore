@@ -157,7 +157,7 @@ class PagesResourceTest extends StandardResourcesTestCase
 
         $created = $this->postJson(self::PATH, ['title' => ['fr' => 'Enfant', 'en' => 'Child'], 'parent' => $parent])->assertCreated();
 
-        $created->assertJsonPath('data.parent.id', $parent)->assertJsonPath('data.parent.label', fn (mixed $label): bool => $this->pageLabel($label) === 'Parent');
+        $created->assertJsonPath('data.parent.id', $parent)->assertJsonPath('data.parent.label', 'Parent');
         $this->assertSame($parent, $this->app->make(Pages::class)->findById($created->json('data.id'))?->parent()?->id());
     }
 
@@ -269,14 +269,5 @@ class PagesResourceTest extends StandardResourcesTestCase
         $this->assertInstanceOf(Blocks::class, $blocks);
         $this->assertNotContains('gallery', array_map(fn ($type) => $type->id(), $blocks->blockTypes()));
         $this->assertContains('image', array_map(fn ($type) => $type->id(), $blocks->blockTypes()));
-    }
-
-    /**
-     * The French label of a reference to a page: laravel-panneau gives it as a text in the
-     * current locale from 5.0.0-alpha.35, keyed by locale before.
-     */
-    private function pageLabel(mixed $label): mixed
-    {
-        return is_array($label) ? ($label['fr'] ?? null) : $label;
     }
 }
