@@ -295,9 +295,12 @@ final class SectionsResource extends PagesResource // the pages a field offers: 
   ```php
   final class PlacedBlocks extends Blocks
   {
+      /** @var list<BlockType>|null */
+      private ?array $placed = null;
+
       public function blockTypes(): array
       {
-          return $this->types ??= array_map(fn (BlockType $type): BlockType => (clone $type)->fields([
+          return $this->placed ??= array_map(fn (BlockType $type): BlockType => (clone $type)->fields([
               Select::make('placement')->options(['content' => __('Content'), 'aside' => __('Aside')])->required(),
               ...$type->getFields(),
           ]), parent::blockTypes());

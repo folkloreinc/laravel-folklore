@@ -19,11 +19,11 @@ use Panneau\Fields\Group;
 use Panneau\Fields\Media;
 use Panneau\Fields\Relation;
 use Panneau\Fields\Repeater;
+use Panneau\Fields\Traversal\FieldLevel;
 use Panneau\Forms\RuleSet;
 use Panneau\Forms\SaveContext;
 use Panneau\Forms\ValidationContext;
 use Panneau\Media\MediaTransform;
-use Panneau\Resources\ItemSerializer;
 use Panneau\Resources\MediaResource;
 use Panneau\Resources\ResourceRegistry;
 
@@ -96,13 +96,18 @@ class Blocks extends Repeater
     protected ?Blocks $parentField = null;
 
     /**
-     * The ids of the item's blocks where the field is, and those that the blocks of the save
-     * kept so far, in every `Blocks` field of the form, while the outermost field prepares the
-     * values of a save.
+     * The types the field offers, once resolved (`blockTypes()`). Null: not yet.
      *
-     * @var array{allowed: array<string, true>, kept: ArrayObject<string, true>}|null
+     * @var list<BlockType>|null
      */
-    private ?array $ids = null;
+    private ?array $resolvedTypes = null;
+
+    /**
+     * The types last given to Panneau's repeater.
+     *
+     * @var list<BlockType>|null
+     */
+    private ?array $syncedTypes = null;
 
     /**
      * The types of the field, instead of the registry's.
@@ -112,7 +117,7 @@ class Blocks extends Repeater
     public function types(array $types): static
     {
         $this->givenTypes = $types;
-        $this->types = null;
+        $this->resolvedTypes = null;
 
         return $this;
     }
@@ -125,7 +130,7 @@ class Blocks extends Repeater
     public function onlyTypes(string|array ...$types): static
     {
         $this->onlyTypes = self::flatten($types);
-        $this->types = null;
+        $this->resolvedTypes = null;
 
         return $this;
     }
@@ -138,7 +143,7 @@ class Blocks extends Repeater
     public function exceptTypes(string|array ...$types): static
     {
         $this->exceptTypes = array_values(array_unique([...$this->exceptTypes, ...self::flatten($types)]));
-        $this->types = null;
+        $this->resolvedTypes = null;
 
         return $this;
     }
@@ -155,7 +160,7 @@ class Blocks extends Repeater
             throw new LogicException('The maximum depth of blocks is at least 1.');
         }
         $this->maxDepth = $depth;
-        $this->types = null;
+        $this->resolvedTypes = null;
 
         return $this;
     }
@@ -193,8 +198,8 @@ class Blocks extends Repeater
      */
     public function blockTypes(): array
     {
-        if ($this->types !== null) {
-            return $this->types;
+        if ($this->resolvedTypes !== null) {
+            return $this->resolvedTypes;
         }
 
         $types = [];
@@ -213,7 +218,20 @@ class Blocks extends Repeater
                 : $type;
         }
 
-        return $this->types = $types;
+        return $this->resolvedTypes = $types;
+    }
+
+    /**
+     * Gives Panneau's repeater the types of `blockTypes()`, as a subclass may override it: the
+     * repeater reads them for its definition, its rules and its field sets.
+     */
+    private function syncTypes(): void
+    {
+        $types = $this->blockTypes();
+        if ($types !== $this->syncedTypes) {
+            parent::types($types);
+            $this->syncedTypes = $types;
+        }
     }
 
     /**
@@ -226,8 +244,8 @@ class Blocks extends Repeater
         $nested = clone $this;
         $nested->parentField = $parent;
         $nested->level = $parent->level + 1;
-        $nested->types = null;
-        $nested->ids = null;
+        $nested->resolvedTypes = null;
+        $nested->syncedTypes = null;
 
         return $nested;
     }
@@ -259,80 +277,71 @@ class Blocks extends Repeater
         return method_exists($item, 'blocks') ? $item->blocks() : null;
     }
 
-    public function serialize(mixed $value): mixed
+    public function fieldSets(): array
     {
-        $blocks = $this->blocksOf($value);
-        if ($blocks === null) {
-            return $value;
-        }
+        $this->syncTypes();
 
-        $this->blockTypes();
-        $serialized = parent::serialize($this->withMediaIds($blocks));
-        if (! is_array($serialized)) {
-            return $serialized;
-        }
-        foreach ($blocks as $index => $block) {
-            if (! is_array($serialized[$index] ?? null)) {
-                continue;
-            }
-            $id = self::idOf($block['id'] ?? null);
-            if ($id !== null) {
-                $serialized[$index] = ['id' => $id, ...$serialized[$index]];
-            }
-        }
-
-        return $serialized;
+        return parent::fieldSets();
     }
 
     /**
-     * The fields of a block, those of its type: Panneau's `ItemSerializer` reads them to turn
-     * the relations and media of blocks into references.
+     * Each block of a value, with the fields of its type, from Folklore's block entities or
+     * models as from arrays. A block keeps its `id` and its `type`, which aren't fields, in
+     * every value that the traversal rebuilds: the serialized blocks, and those of a save.
+     * The media that a page's cast resolved with their edits are first given as Panneau reads
+     * them (`withMediaIds()`).
      *
-     * @param  array<array-key, mixed>  $block
-     * @return list<Field>
+     * @return list<FieldLevel>
      */
-    public function fieldsOfBlock(array $block): array
+    public function levels(mixed $value): iterable
     {
-        $this->blockTypes();
+        $blocks = $this->blocksOf($value);
+        if ($blocks === null) {
+            return [];
+        }
 
-        return parent::fieldsOfBlock($block);
+        $levels = [];
+        foreach ($this->withMediaIds($blocks) as $index => $block) {
+            $id = self::idOf($block['id'] ?? null);
+            $keeps = ['type' => $block['type'] ?? null];
+            $levels[] = new FieldLevel(
+                $this->typeOf($block)?->getFields() ?? [],
+                $block,
+                $index,
+                $id !== null ? ['id' => $id, ...$keeps] : $keeps,
+            );
+        }
+
+        return $levels;
     }
 
     protected function typeDefinition(): array
     {
-        $this->blockTypes();
+        $this->syncTypes();
 
         return parent::typeDefinition();
     }
 
     protected function collectNestedRules(RuleSet $rules, string $path, mixed $value, ValidationContext $context): void
     {
-        $this->blockTypes();
+        $this->syncTypes();
         parent::collectNestedRules($rules, $path, $value, $context);
         $rules->add($path.'.*.id', ['nullable', 'string']);
     }
 
     /**
      * Keeps the declared values of each block, and the id it was sent with when an item is
-     * updated: `prepareValue()`, which knows where the field is, then keeps the ids of the
-     * item's blocks only. Without an item, on a create or in the values of an action, no block
-     * has an id.
+     * updated (the `id` its level keeps): `prepareValue()`, which knows where the field is, then
+     * keeps the ids of the item's blocks only. Without an item, on a create or in the values of
+     * an action, no block has an id.
      */
     protected function extractValue(mixed $value, ValidationContext $context): mixed
     {
-        $this->blockTypes();
-        $extracted = parent::extractValue($value, $context);
-        if ($context->item === null || ! is_array($value) || ! is_array($extracted)) {
-            return $extracted;
-        }
-        foreach (array_values($value) as $index => $block) {
-            $id = is_array($block) ? self::idOf($block['id'] ?? null) : null;
-            if ($id !== null && is_array($extracted[$index] ?? null)) {
-                $extracted[$index] = ['id' => $id, ...$extracted[$index]];
-            }
+        if ($context->item !== null || ! is_array($value)) {
+            return $value;
         }
 
-        return $extracted;
+        return array_map(fn (mixed $block): mixed => is_array($block) ? array_diff_key($block, ['id' => true]) : $block, $value);
     }
 
     /**
@@ -341,66 +350,59 @@ class Blocks extends Repeater
      *
      * The outermost field finds the ids at its path, where a group or a repeater put it
      * (`sections.0.blocks`): the blocks of every block of a repeater (`sections.*.blocks`), and
-     * the blocks of those blocks. The ids that are kept are shared by every `Blocks` field of
-     * the save.
+     * the blocks of those blocks. The traversal prepares a value after the values it holds, so
+     * the outermost field keeps the ids of its blocks and of their blocks, the blocks of a block
+     * first. The ids that are kept are shared by every `Blocks` field of the save.
      */
     protected function prepareValue(mixed $value, string $path, SaveContext $context): mixed
     {
-        $this->blockTypes();
-        $previous = $this->ids;
-        if ($this->parentField === null) {
-            $this->ids = [
-                'allowed' => $context->item !== null ? $this->idsOfItem($context->item, $path, $context) : [],
-                'kept' => $context->shared(self::class.':kept', fn (): ArrayObject => new ArrayObject),
-            ];
-        }
-
-        try {
-            // The blocks of the blocks first: theirs are the ids they have
-            $value = parent::prepareValue($value, $path, $context);
-            if (! is_array($value)) {
-                return $value;
-            }
-            foreach ($value as $index => $block) {
-                if (! is_array($block) || ! array_key_exists('id', $block)) {
-                    continue;
-                }
-                $id = self::idOf($block['id']);
-                if ($id === null || ! $this->keep($id)) {
-                    unset($block['id']);
-                    $value[$index] = $block;
-                }
-            }
-
+        if ($this->parentField !== null || ! is_array($value)) {
             return $value;
-        } finally {
-            $this->ids = $previous;
         }
+        $this->blockTypes();
+        $allowed = $context->item !== null ? $this->idsOfItem($context->item, $path, $context) : [];
+
+        return $this->keepIds($value, $allowed, $context->shared(self::class.':kept', fn (): ArrayObject => new ArrayObject));
     }
 
     public function prepareAbsent(string $path, SaveContext $context): void
     {
-        $this->blockTypes();
+        $this->syncTypes();
         parent::prepareAbsent($path, $context);
     }
 
     /**
-     * Whether a block keeps its id: it is one of the item's blocks, and no other block of the
-     * save kept it.
+     * Keeps the id of each block that the item has, and that no other block of the save kept:
+     * the blocks of a block first.
+     *
+     * @param  array<array-key, mixed>  $blocks
+     * @param  array<string, true>  $allowed
+     * @param  ArrayObject<string, true>  $kept
+     * @return array<array-key, mixed>
      */
-    private function keep(string $id): bool
+    private function keepIds(array $blocks, array $allowed, ArrayObject $kept): array
     {
-        $outermost = $this;
-        while ($outermost->parentField !== null) {
-            $outermost = $outermost->parentField;
+        foreach ($blocks as $index => $block) {
+            if (! is_array($block)) {
+                continue;
+            }
+            foreach ($this->typeOf($block)?->getFields() ?? [] as $field) {
+                if ($field instanceof self && is_array($block[$field->name()] ?? null)) {
+                    $block[$field->name()] = $field->keepIds($block[$field->name()], $allowed, $kept);
+                }
+            }
+            if (array_key_exists('id', $block)) {
+                $id = self::idOf($block['id']);
+                if ($id === null || ! isset($allowed[$id]) || isset($kept[$id])) {
+                    unset($block['id']);
+                } else {
+                    $kept[$id] = true;
+                }
+            }
+            $blocks[$index] = $block;
         }
-        $ids = $outermost->ids;
-        if ($ids === null || ! isset($ids['allowed'][$id]) || isset($ids['kept'][$id])) {
-            return false;
-        }
-        $ids['kept'][$id] = true;
 
-        return true;
+        return $blocks;
     }
 
     /**
@@ -612,9 +614,9 @@ class Blocks extends Repeater
             } elseif ($field instanceof Group && is_array($value)) {
                 $values[$name] = self::mapMedia($field->getFields(), $value, $map);
             } elseif ($field instanceof Repeater && is_array($value) && array_is_list($value)) {
-                foreach ($value as $index => $item) {
-                    if (is_array($item)) {
-                        $value[$index] = self::mapMedia($field->fieldsOfBlock($item), $item, $map);
+                foreach ($field->levels($value) as $level) {
+                    if ($level->index !== null && is_array($level->values)) {
+                        $value[$level->index] = self::mapMedia($level->fields, $level->values, $map);
                     }
                 }
                 $values[$name] = $value;
