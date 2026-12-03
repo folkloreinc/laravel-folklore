@@ -36,7 +36,11 @@ folklore/laravel-folklore
     ├── pages       → laravel-mediatheque 2, eloquent-sluggable
     ├── auth        → laravel/fortify
     ├── panneau     → laravel-panneau 5
-    └── services    → Customer.io, Google, PubNub, response macros, composers, commands
+    ├── http        → response and URL macros, the page resolver of paginators
+    ├── assets      → assets:view (deprecated)
+    ├── customerio  → the Customer.io client and mail transport
+    ├── google      → Google Maps, Places and Drive
+    └── pubnub      → the pubnub broadcast driver
 ```
 
 ## Configuration and modules
@@ -161,7 +165,7 @@ On `laravel-mediatheque` 2 and `laravel-image` 2 ([decisions/0008](decisions/000
 
 - Blocks are stored in the page's JSON ([decisions/0023](decisions/0023-blocks-in-the-page.md)); `folklore:upgrade` converts existing data. The `Block` model, the `Blocks` repository (bound by the module) and the migrations of the `blocks` and `blocks_pivot` tables stay, deprecated, for the conversion; a site drops the tables once it has converted.
 - The `slug_{locale}` columns stay. Route names (`home`, `page`, `page_with_parent`) are configurable, in `site.pages.routes`: `Pages\PageRoutes` gives the URLs of pages from them, for the `Page` entity and the `PageSlug` field. A name is looked up with the locale first, `{locale}.{name}` (`fr.page`), as laravel-locale names localized routes, then without it (`page`), for a site whose routes of pages aren't localized. A site without a `page_with_parent` route serves the pages that have a parent at `page`, since slugs are unique across parents ([decisions/0022](decisions/0022-page-fields.md), [#143](https://github.com/folkloreinc/laravel-folklore/issues/143)).
-- A type registry maps page and block types to entity classes, in `config/site.php` or in code. `HasTypedEntity` reads `$entitiesByType` on the model first, then the registry.
+- Block types map to entity classes in `site.blocks.types` (`Pages\BlockRegistry`). Page types map to entity classes only through the model's `$entitiesByType`, which `HasTypedEntity` reads.
 
 ## Auth module
 
@@ -178,11 +182,11 @@ On `laravel-mediatheque` 2 and `laravel-image` 2 ([decisions/0008](decisions/000
 - **The standard resources**, below: pages, users and the media library, which sites extend, with the standard block types and the default roles ([#173](https://github.com/folkloreinc/laravel-folklore/issues/173), [decisions/0025](decisions/0025-standard-resources.md)).
 - **PHP only.** The fields extend Panneau 5's built-in types: `Page` and `Pages` are relations to the pages resource, `Blocks` a repeater whose types come from the block type registry, and `PageSlug` Panneau's slug, with the URL that the pages module gives.
 - **Slug features in Panneau.** A source per locale, a URL computed by the backend and checking that a slug is free are proposed to Panneau's generic `slug` field.
-- **Locales.** A site sets the locales of its content once, in `site.locales` (or laravel-locale's `locale.locales`): the schema of its JSON data reads them through the `LocaleResolver` that the package binds ([json-data.md](json-data.md)). The admin edits the locales of Panneau: `panneau.locales`, which a panel of `panneau.panels` may replace with its own. The plugin reads those of the current panel (`Folklore\Panneau\AdminLocales`), for the localized values of the standard resources and the slugs of `PageSlug` ([#219](https://github.com/folkloreinc/laravel-folklore/issues/219)); with a laravel-panneau that has no panels (below 5.0.0-alpha.33), `panneau.locales`. Set `panneau.locales` to the site's locales. When they differ, saving keeps the values of the locales that the admin doesn't edit (`Support\OtherLocales`, [decisions/0025](decisions/0025-standard-resources.md)), and a value in a locale that the site doesn't have is refused where the data is filled from its schema (`JsonData::fill()`, an unknown locale).
+- **Locales.** A site sets the locales of its content once, in `site.locales` (or laravel-locale's `locale.locales`): the schema of its JSON data reads them through the `LocaleResolver` that the package binds ([json-data.md](json-data.md)). The admin edits the locales of Panneau: `panneau.locales`, which a panel of `panneau.panels` may replace with its own. The plugin reads those of the current panel (`Folklore\Panneau\AdminLocales`), for the localized values of the standard resources and the slugs of `PageSlug` ([#219](https://github.com/folkloreinc/laravel-folklore/issues/219)); when Panneau's `Panels` isn't bound, `panneau.locales`. Set `panneau.locales` to the site's locales. When they differ, saving keeps the values of the locales that the admin doesn't edit (`Support\OtherLocales`, [decisions/0025](decisions/0025-standard-resources.md)), and a value in a locale that the site doesn't have is refused where the data is filled from its schema (`JsonData::fill()`, an unknown locale).
 
 ### Repository adapter
 
-A Panneau 5 resource returns a repository contract from `repository()`, and the panneau module adapts the repository: it registers `Panneau\EntitiesRepository` with `Panneau::repositoryAdapter()` for every repository with the typed query (`QueriesEntities`), and `Panneau\SearchableEntitiesRepository` for those that search (`SearchesEntities`), when Panneau first needs its adapters, so a site's own adapter, registered later, takes precedence. A repository that only implements the 1.x `Entities` contract has no adapter.
+A Panneau 5 resource returns a repository contract from `repository()`, and the panneau module adapts the repository: it registers `Panneau\EntitiesRepository` on Panneau's `RepositoryAdapters` (as `Panneau::repositoryAdapter()` does) for every repository with the typed query (`QueriesEntities`), and `Panneau\SearchableEntitiesRepository` for those that search (`SearchesEntities`), when Panneau first needs its adapters, so a site's own adapter, registered later, takes precedence. A repository that only implements the 1.x `Entities` contract has no adapter.
 
 ```php
 final class ArticlesResource extends Resource
@@ -284,7 +288,7 @@ final class SectionsResource extends PagesResource // the pages a field offers: 
 ```
 
 - **`Page` and `Pages`** are relations to the `pages` resource (`Page::RESOURCE`), multiple for `Pages`. To offer some types of pages, they relate to a pages resource whose `scope()` has these types: its picker lists them, and Panneau refuses the others when saving. The pages repository reads the `type` param. Their values are the pages' ids; models are turned into their entities, which the related resource's repository gives ids to.
-- **`Blocks`** is a `repeater` of typed blocks. Its types are the `BlockTypes` registry's (instances, or closures called in the request, so that labels are translated), or those given to `types()`, narrowed by id with `onlyTypes()` and `exceptTypes()`. A type with a `Blocks` field nests blocks: `maxDepth()` counts levels from the field that sets it, as in 1.x (`maxDepth(1)` nests none), the smallest limit of the nesting applies, 3 levels from the outermost field when no field sets one, and a type whose blocks would be deeper isn't offered. The blocks of an entity are read from its `blocks()` (`HasBlocks`, or any entity with the method) for a field named `blocks` at the top of the resource, and from block entities, models or arrays. A saved block keeps its id when the item has it where the field is, in a group or a repeater too (`sections.*.blocks`), once in a save.
+- **`Blocks`** is a `repeater` of typed blocks. Its types are the `BlockTypes` registry's (instances, or closures called in the request, so that labels are translated), or those given to `types()`, narrowed by id with `onlyTypes()` and `exceptTypes()`. A type with a `Blocks` field nests blocks: `maxDepth()` counts levels from the field that sets it, as in 1.x (`maxDepth(1)` nests none), the smallest limit of the nesting applies, `site.blocks.depth` levels from the outermost field (3 by default) when no field sets one, and a type whose blocks would be deeper isn't offered. The blocks of an entity are read from its `blocks()` (`HasBlocks`, or any entity with the method) for a field named `blocks` at the top of the resource, and from block entities, models or arrays. A saved block keeps its id when the item has it where the field is, in a group or a repeater too (`sections.*.blocks`), once in a save.
 - **Block ids.** Each block has its `id`. Saved, a block keeps it only if it is one of the item's blocks, at any level, and no other block of the save kept it, so that a block keeps its identity across saves, and a block of another item is never taken over. The pages repository stores blocks in the page's JSON ([decisions/0023](decisions/0023-blocks-in-the-page.md)), where the id is a property of the block's object (`blk_` and a ULID for a new block), not a row.
 - **Versions.** The adapter's version hashes the attributes of the entity's model only (`getRawOriginal()`, see the repository adapter above). The blocks of a page are in its data, so the version covers them, at every level: a stale form that only changed a block gets a `412`. Blocks kept elsewhere than in the model's attributes (a relation) are not covered.
 - **Relations, media and links inside blocks** are Panneau's: its `ItemSerializer` turns them into references at every level, nested blocks included, with the fields of each block's type (`Blocks::fieldsOfBlock()`), within the scope of the request, in one query per related resource or library for an item or a page of items ([folkloreinc/laravel-panneau#117](https://github.com/folkloreinc/laravel-panneau/issues/117), [#218](https://github.com/folkloreinc/laravel-folklore/issues/218)). `Blocks` gives it the values of the blocks, with their ids, and turns the media that a page's cast resolved with their edits (`{ "id": <media>, "transform" }`, `Json::media(transform: true)`) into the `{ "id", "resource", "transform" }` that Panneau reads, so that they keep their `transform`.
@@ -340,11 +344,11 @@ class Pages extends \Folklore\Panneau\Resources\Pages
 - **Block types.** `Folklore\Entities\Blocks`: `TextBlock`, `HeadingBlock`, `ImageBlock`, `GalleryBlock`, `QuoteBlock`, `ButtonBlock` and `EmbedBlock`, each with its closed schema (`Contracts\Pages\DeclaresBlockSchema`, read by the core's `BlockRegistry`) and its admin fields (`Contracts\Pages\DeclaresBlockFields`). `DeclaresBlockFields` is the panneau module's contract, though it is under `Contracts\Pages`, beside the block entities that implement it: its methods return Panneau's `Field`s and only the module's `BlockTypes` calls them, in a request. The interface names Panneau's types in its PHPDoc only, so the core loads it, and the standard block types, without laravel-panneau. The images of `ImageBlock` and `GalleryBlock` keep the edits chosen in the admin (`Json::media(transform: true)`), which their entities render ([json-data.md](json-data.md#media-references-with-their-edits)). The `BlockTypes` registry offers the types of `site.blocks.types` whose class declares its fields, first, in their order; a type registered under the same id replaces one.
 - **Roles.** `Roles\DefaultRoles::ROLES` (`admin`: `*`; `editor`: `pages.*` and `medias.*`) and `Roles\UserRoleStore`, on the users' `role` column, for the roles module of `laravel-panneau`; `Policies\PagePolicy`, `UserPolicy` and `MediaPolicy` are their `ResourcePolicy`s.
 - **Labels** in French and English, `folklore::panneau.*`, loaded by the panneau module.
-- **`folklore:install`** writes the site's classes from the stubs of `src/stubs/install` (published with `vendor:publish --tag=folklore-stubs`, and read from `stubs/folklore/install` first): the resources, the contracts, entities, models and repositories of pages and users, and the standard block types. It wires them in `config/site.php` (the modules, `pages.model`, `pages.blocks.types`, and `site.repositories`, which the package binds after `app.repositories`) and in `App\Providers\PanneauServiceProvider` (`Panneau::resources()`, the policies under the roles module), created if missing and added to `bootstrap/providers.php`. It skips the files that exist and the values the site set, and reports the site's classes that don't extend the package's (`--only`, `--dry-run`, `--force`).
+- **`folklore:install`** writes the site's classes from the stubs of `src/stubs/install` (published with `vendor:publish --tag=folklore-stubs`, and read from `stubs/folklore/install` first): the resources, the contracts, entities, models and repositories of pages and users, and the standard block types. It wires them in `config/site.php` (the modules, `pages.model`, `blocks.types`, or the deprecated `pages.blocks` where the site declares its types, and `site.repositories`, which the package binds after `app.repositories`) and in `App\Providers\PanneauServiceProvider` (`Panneau::resources()`, the policies under the roles module), created if missing and added to `bootstrap/providers.php`. It skips the files that exist and the values the site set, and reports the site's classes that don't extend the package's (`--only`, `--dry-run`, `--force`).
 
 ## Other modules
 
-([decisions/0012](decisions/0012-other-modules.md)) Customer.io, Google (Places on Laravel's HTTP client), PubNub, the view composers and `routeForReactRouter`, the `csv` and `pixel` macros. `daemon:restart` stays in the core.
+([decisions/0012](decisions/0012-other-modules.md)) Customer.io, Google (Places still on `google/apiclient` until it moves to Laravel's HTTP client), PubNub, the view composers and `routeForReactRouter`, the `csv` and `pixel` macros. `daemon:restart` stays in the core.
 
 - **Removed modules.** The site manager, organisations (with their migrations and the unused `roles` table's), PubSubHubbub, and the `Contactable` and Google Places' `LocationType` contracts, which nothing implements or reads, are removed ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211), [#221](https://github.com/folkloreinc/laravel-folklore/issues/221)); `folklore:upgrade --check` reports a site that uses them. The `Contact` and `Person` contracts are kept: the `customerio` module reads a customer's email and phone through `Contact`. The `role` column of users stays: the Panneau roles and `users:create` use it.
 - **The page resolver of paginators.** Decision 0012 removes the global override; it is not removed yet. The `http` module sets `OffsetPaginator::currentPageResolver()`, which is static on Laravel's `AbstractPaginator`: it replaces the resolver of every paginator, not only `OffsetPaginator`'s. It reads the page's parameter (`page` for Laravel's paginators, `offset` for `OffsetPaginator`) and resolves a missing, negative or invalid value to 0, where Laravel resolves it to 1. `LengthAwarePaginator` and `Paginator` still start at page 1, since they treat a page below 1 as 1, and `paginate()` with page 0 reads the first page too. With the `http` module off, Laravel's resolver stays. `tests/Feature/Http/PageResolverTest.php` describes the current behaviour.
@@ -381,8 +385,8 @@ The list of `tests/Unit/PublicApiTest.php` is the reference: it fails when a cla
 
 ## Testing
 
-- The core's tests run with `illuminate/*` only. Each module's tests run with its dependencies, and check that the module stays off when they are missing.
-- Contract tests for the base entity and repository, that sites can run against their own classes, and for a repository through the Panneau adapter.
+- The core's tests run with `illuminate/*` only. Each module's tests run with its dependencies, and check that a module turned on without them throws `ModuleRequirementMissing`.
+- Contract tests for the base repository, that sites can run against their own classes, and for a repository through the Panneau adapter (`src/Folklore/Testing`).
 - CI runs the conformance kit of the Panneau protocol (`@panneau/protocol`) on a Panneau resource whose repository is a Folklore repository (`testbench.yaml`, `tests/conformance`).
 - `JsonDataCast` keeps the 1.1.8 characterization tests, on SQLite, MySQL and PostgreSQL (`jsonb`).
 
@@ -392,18 +396,25 @@ PSR-4, `Folklore\` → `src/Folklore/`. The files stay where 1.x has them: PSR-0
 
 ```text
 src/Folklore/
-├── Contracts/            core contracts
-├── Entities/             1.x entities, the typed base entity
-├── Repositories/         Entities base class, typed query, context
+├── Broadcasters/         the pubnub broadcast driver
+├── Composers/            view composers
+├── Console/              commands
+├── Contracts/            contracts of the core and of the modules
 ├── Eloquent/             JsonDataCast (subclass with the macros), the 1.x declarations, MediaReferences, the aliases of the classes moved to laravel-json-data (decisions/0021)
-├── Medias/               medias module (proposed)
-├── Pages/                pages module: the routes of pages (the rest proposed)
-├── Auth/                 auth module (proposed)
+├── Entities/             1.x entities, the typed base entity, the standard block types
+├── Exceptions/           ModuleRequirementMissing
+├── Http/                 1.x HTTP helpers: middleware, resources
+├── Models/               1.x models (pages, blocks, medias, users)
+├── Notifications/        the Customer.io channel and messages
+├── Pages/                the block registry and schema types (core), the routes of pages
 ├── Panneau/              Panneau 5 plugin
+├── Repositories/         Entities base class, typed query, context, the modules' repositories
+├── Rector/               the Rector rules of the upgrade from 1.1
+├── Routing/              the URL generator mixin of the http module
 ├── Services/             Customer.io, Google
 ├── Support/              helpers, concerns
+├── Testing/              contract tests for sites
 ├── Upgrade/              folklore:upgrade and its --check
-├── Rector/               the Rector rules of the upgrade from 1.1
 └── ServiceProvider.php
 ```
 
@@ -411,7 +422,7 @@ The module namespaces are named with the contracts. 1.x classes that move into a
 
 ## Dependencies
 
-| Package | 2.0.0 | Alphas (latest: 2.0.0-alpha.4) |
+| Package | 2.0.0 | Alphas (latest: 2.0.0-alpha.19) |
 |---|---|---|
 | `illuminate/console`, `contracts`, `database`, `pagination`, `support` `^12.69\|^13.30` | Required | Required |
 | `folklore/laravel-json-data` ([decisions/0021](decisions/0021-json-data-package.md)) | `^1.0`, required | `^1.0.0-alpha.10` (for the edits of the images of blocks), required since 2.0.0-alpha.4. A site requires it too (`^1.0@alpha`) until it has a stable release |
@@ -422,6 +433,9 @@ The module namespaces are named with the contracts. 1.x classes that move into a
 | `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.35`, whose `ItemSerializer` turns the relations, media and links inside blocks into references. Its pre-releases below 5.0.0-alpha.35 conflict, and CI runs the tests on 5.0.0-alpha.35; 1.x doesn't conflict, though the Panneau 1.x fields are removed |
 | `guzzlehttp/guzzle`, `parsecsv/php-parsecsv`, `pubnub/pubnub` | Suggested (services) | Same |
 | `google/apiclient` | Removed | Suggested, for Places until it moves to Laravel's HTTP client |
+| `laravel/scout` | Suggested (`$searchesWithScout`) | Suggested, `^11.11` |
+| `ramsey/uuid` | Suggested (`Support\ShortUuid`) | Same |
+| `rector/rector` | Suggested (the Rector rules of the upgrade from 1.1) | Same |
 
 ## Supported versions
 
