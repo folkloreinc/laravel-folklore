@@ -247,7 +247,7 @@ class PageFieldsApiTest extends PanneauTestCase
         };
 
         $this->assertSame($queries($one), $queries($three));
-        $this->getJson(self::PATH.'/'.$three)->assertJsonPath('data.blocks.2.section.label.fr', 'Rubrique 3');
+        $this->getJson(self::PATH.'/'.$three)->assertJsonPath('data.blocks.2.section.label', 'Rubrique 3');
     }
 
     public function test_the_images_of_blocks_are_media_references_with_their_transform()
@@ -452,11 +452,11 @@ class PageFieldsApiTest extends PanneauTestCase
             $row = 'data.'.($index + 4);
             $response
                 ->assertJsonPath("{$row}.title.fr", 'Page '.$index)
-                ->assertJsonPath("{$row}.blocks.0.section.label.fr", 'Rubrique '.($index + 1))
+                ->assertJsonPath("{$row}.blocks.0.section.label", 'Rubrique '.($index + 1))
                 ->assertJsonPath("{$row}.blocks.1.image.label", 'Image '.($index + 1))
-                ->assertJsonPath("{$row}.blocks.2.blocks.0.section.label.fr", 'Rubrique '.(($index + 1) % 4 + 1))
+                ->assertJsonPath("{$row}.blocks.2.blocks.0.section.label", 'Rubrique '.(($index + 1) % 4 + 1))
                 ->assertJsonPath("{$row}.blocks.2.blocks.1.images.0.label", 'Image '.(($index + 1) % 4 + 1))
-                ->assertJsonPath("{$row}.blocks.2.blocks.2.blocks.0.section.label.fr", 'Rubrique '.(($index + 2) % 4 + 1));
+                ->assertJsonPath("{$row}.blocks.2.blocks.2.blocks.0.section.label", 'Rubrique '.(($index + 2) % 4 + 1));
         }
         // A list reads the same blocks as an item
         $this->assertSame(
@@ -472,7 +472,7 @@ class PageFieldsApiTest extends PanneauTestCase
         $label = function () use ($field, $section): mixed {
             $serialized = $field->serialize([['type' => 'section', 'section' => $section]]);
 
-            return is_array($serialized) ? data_get($serialized, '0.section.label.fr') : null;
+            return is_array($serialized) ? data_get($serialized, '0.section.label') : null;
         };
 
         $this->assertSame('Avant', $label());
@@ -509,9 +509,9 @@ class PageFieldsApiTest extends PanneauTestCase
 
         $created->assertCreated()
             ->assertJsonPath('data.parent.id', $page)
-            ->assertJsonPath('data.parent.label.fr', 'Page')
+            ->assertJsonPath('data.parent.label', 'Page')
             ->assertJsonPath('data.blocks.0.section.id', $section)
-            ->assertJsonPath('data.blocks.0.section.label.fr', 'Rubrique');
+            ->assertJsonPath('data.blocks.0.section.label', 'Rubrique');
         $this->getJson('/panneau/api/resources/sections')->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $section);

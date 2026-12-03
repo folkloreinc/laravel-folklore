@@ -157,7 +157,7 @@ class PagesResourceTest extends StandardResourcesTestCase
 
         $created = $this->postJson(self::PATH, ['title' => ['fr' => 'Enfant', 'en' => 'Child'], 'parent' => $parent])->assertCreated();
 
-        $created->assertJsonPath('data.parent.id', $parent)->assertJsonPath('data.parent.label.fr', 'Parent');
+        $created->assertJsonPath('data.parent.id', $parent)->assertJsonPath('data.parent.label', 'Parent');
         $this->assertSame($parent, $this->app->make(Pages::class)->findById($created->json('data.id'))?->parent()?->id());
     }
 
