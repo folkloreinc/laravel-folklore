@@ -428,7 +428,7 @@ Rule used: on the public base classes, the 1.x protected methods stay public API
 | `Fields\Blocks` | `types()`, `onlyTypes()`, `exceptTypes()`, `maxDepth()`, `blockTypes()` (architecture.md:299-309 overrides it and reads Panneau's `$types` cache), `preload()` (architecture.md:294), `blocksOf()` (urbania.media and a client site override it), `level()`, `depthLimit()`, `DEFAULT_MAX_DEPTH` | `nestedIn()`, the protected properties `$givenTypes`, `$onlyTypes`, `$exceptTypes`, `$maxDepth`, `$level`, `$parentField`. |
 | `Fields\PageSlug` | `notUnique()` (moves to Panneau's `Slug`, see [Coordinated with laravel-panneau](#coordinated-with-laravel-panneau)), `parentField()`, `url()` (Panneau's), `$parentField` | `pageUrl()`, `isHome()`, `findPage()` (Q10: `url()` is the documented way) |
 | `Fields\Role` | constructor | `roles()`, `rolesModule()` (protected static) |
-| `EntitiesRepository`, `SearchableEntitiesRepository` | none: the classes are `@internal final` (Q3); their behaviour is documented (architecture.md, "Repository adapter"), `RESERVED_PARAMS` and `connection()` included | the whole class |
+| `EntitiesRepository`, `SearchableEntitiesRepository` | the classes stay public and extensible (Q3, corrected): `RESERVED_PARAMS`, the constructor, the methods of Panneau's repository contracts, and the protected extension points `scoped()`, `toEntitiesQuery()`, `filters()`, `valuesForCreate()`, `connection()`; their behaviour is documented (architecture.md, "Repository adapter") | none |
 | `BlockTypes` | `register()`, `all()`, `ids()`, `flush()` | `declared()`, `$registered` |
 | `Roles\UserRoleStore` | the `RoleStore` methods, `NO_ROLE` | `modelOf()` |
 
@@ -492,7 +492,7 @@ Decided on 2026-12-02. Each Q*n* answers the question of the proposal with the s
 - **Q5.** `Support\OtherLocales` is public and `final`, with `keep()` only.
 - **Q6.** `Repositories\Query\JsonPath` is `@internal`.
 - **Q7 (corrected).** `Eloquent\MediaReferences` stays extensible: urbania.ca extends it. The first answer said nothing extends it; the first search missed the projects whose `composer.json` is in a subfolder.
-- **Q8.** `Support` stays public where sites use it. `RegistersBindings` and `AttachToMacroable` are `@internal`; `SyncRelations` is `@deprecated`, removed in 3.0; the dead `array_is_list()` polyfill of `helpers.php` is removed.
+- **Q8.** `Support` stays public where sites use it. `RegistersBindings` stays public (a project on 2.x uses it); `AttachToMacroable` is `@internal`; `SyncRelations` is `@deprecated`, removed in 3.0; the dead `array_is_list()` polyfill of `helpers.php` is removed.
 - **Q9.** `ServiceProvider` keeps its public name and becomes `final`; its `boot*()` and `register*()` methods are `@internal`. Public: `MODULES`, `MAKE_STUBS`, `moduleEnabled()`.
 - **Q10.** `PageSlug::pageUrl()`, `isHome()`, `findPage()` and `Resources\Pages::urlField()` are `@internal`; `url()` is the documented way.
 - **Q11, Q12.** `Contracts\Entities\Contactable` and `Contracts\Services\Google\Places\LocationType` are removed before the release candidate, and `folklore:upgrade --check` reports a site that implements either. `Contact` and `Person` stay: decisions/0012 is amended.
