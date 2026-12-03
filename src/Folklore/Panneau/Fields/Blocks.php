@@ -259,61 +259,6 @@ class Blocks extends Repeater
         return method_exists($item, 'blocks') ? $item->blocks() : null;
     }
 
-    /**
-     * Finds at once the related items and the media that the blocks of these items refer to, at
-     * every level of blocks: one query per related resource or library for all of them, which
-     * their serialization then reads, in this request. Without it, the blocks of each item find
-     * theirs when they are serialized, at once for every level of blocks of the item (#134).
-     *
-     * The adapter of Folklore's repositories calls it before a list is serialized
-     * (`EntitiesRepository::preloadFields()`). A repository of another kind that has a `Blocks`
-     * field can call it from its own `preloadFields()` (Panneau's `PreloadsFields`).
-     *
-     * @param  iterable<object>  $items
-     */
-    public function preload(iterable $items): void
-    {
-        $values = [];
-        foreach ($items as $item) {
-            $values[] = $this->valueOfItem($item);
-        }
-        $this->lookUp($values);
-    }
-
-    /**
-     * Queues the ids that the blocks of these values hold, at every level, then finds them.
-     *
-     * @param  list<mixed>  $values
-     */
-    private function lookUp(array $values): void
-    {
-        $lookups = BlockLookups::current();
-        $collecting = $lookups->collecting;
-        $lookups->collecting = true;
-        try {
-            foreach ($values as $value) {
-                $this->serialize($value);
-            }
-        } finally {
-            $lookups->collecting = $collecting;
-        }
-        if (! $collecting) {
-            $lookups->load();
-        }
-    }
-
-    /**
-     * The value of the field that `resolve()` serializes for an item.
-     */
-    private function valueOfItem(object $item): mixed
-    {
-        if ($this->resolveUsing !== null) {
-            return ($this->resolveUsing)($item, $this);
-        }
-
-        return $this->blocksOfItem($item) ?? data_get($item, $this->name);
-    }
-
     public function serialize(mixed $value): mixed
     {
         $blocks = $this->blocksOf($value);
@@ -322,24 +267,9 @@ class Blocks extends Repeater
         }
 
         $this->blockTypes();
-        $lookups = BlockLookups::current();
-        if (! $lookups->collecting && $lookups->depth === 0) {
-            // The related items and media of every level of blocks, found at once, unless
-            // `preload()` found them
-            $this->lookUp([$blocks]);
-        }
-        $lookups->depth++;
-        try {
-            $serialized = parent::serialize($this->withMediaIds($blocks));
-            if (! is_array($serialized)) {
-                return $serialized;
-            }
-            $serialized = $this->withMediaReferences($this->withReferences($serialized, $lookups), $lookups);
-            if ($lookups->collecting) {
-                return $serialized;
-            }
-        } finally {
-            $lookups->depth--;
+        $serialized = parent::serialize($this->withMediaIds($blocks));
+        if (! is_array($serialized)) {
+            return $serialized;
         }
         foreach ($blocks as $index => $block) {
             if (! is_array($serialized[$index] ?? null)) {
@@ -352,6 +282,20 @@ class Blocks extends Repeater
         }
 
         return $serialized;
+    }
+
+    /**
+     * The fields of a block, those of its type: Panneau's `ItemSerializer` reads them to turn
+     * the relations and media of blocks into references.
+     *
+     * @param  array<array-key, mixed>  $block
+     * @return list<Field>
+     */
+    public function fieldsOfBlock(array $block): array
+    {
+        $this->blockTypes();
+
+        return parent::fieldsOfBlock($block);
     }
 
     protected function typeDefinition(): array
@@ -599,173 +543,6 @@ class Blocks extends Repeater
     }
 
     /**
-     * Turns the values of the relation fields of the blocks into references
-     * (`{ "id", "label" }`), as Panneau does for the relations of an item: the related items,
-     * and the ids that blocks stored as is, found within the related resource's scope, with
-     * one query per related resource for every block that the lookups collected (#134). While
-     * they collect, the ids are queued and the blocks are left as they are.
-     *
-     * @param  array<array-key, mixed>  $blocks
-     * @return array<array-key, mixed>
-     */
-    private function withReferences(array $blocks, BlockLookups $lookups): array
-    {
-        $resources = app(ResourceRegistry::class);
-        $serializer = app(ItemSerializer::class);
-
-        // The relation fields of each block, and the ids to find per related resource
-        $relations = [];
-        $ids = [];
-        foreach ($blocks as $index => $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-            foreach ($this->typeOf($block)?->getFields() ?? [] as $field) {
-                if (! $field instanceof Relation || ! isset($block[$field->name()])) {
-                    continue;
-                }
-                $related = $field->relatedResource() !== null ? $resources->resolve($field->relatedResource()) : null;
-                $relations[$index][$field->name()] = $related;
-                $value = $block[$field->name()];
-                foreach (is_array($value) && array_is_list($value) ? $value : [$value] as $item) {
-                    $id = self::idOf($item);
-                    if ($id !== null && $related !== null) {
-                        $ids[$related->id()][$id] = true;
-                    }
-                }
-            }
-        }
-
-        foreach ($ids as $resource => $resourceIds) {
-            foreach (array_keys($resourceIds) as $id) {
-                $lookups->queue($resource, (string) $id);
-            }
-        }
-        if ($lookups->collecting) {
-            return $blocks;
-        }
-        // Found already, unless the blocks weren't collected
-        $lookups->load();
-
-        foreach ($relations as $index => $fields) {
-            $block = $blocks[$index];
-            if (! is_array($block)) {
-                continue;
-            }
-            foreach ($fields as $name => $related) {
-                $reference = function (mixed $item) use ($lookups, $related, $serializer): mixed {
-                    $id = self::idOf($item);
-                    if ($id !== null && $related !== null) {
-                        $item = $lookups->item($related->id(), $id) ?? $item;
-                    }
-
-                    return is_object($item) ? $serializer->reference($related, $item) : $item;
-                };
-                $value = $block[$name];
-                $block[$name] = is_array($value) && array_is_list($value) ? array_map($reference, $value) : $reference($value);
-            }
-            $blocks[$index] = $block;
-        }
-
-        return $blocks;
-    }
-
-    /**
-     * Turns the values of the media fields of the blocks (`Media`, `Image`), and of the
-     * repeaters and groups within them, into media references
-     * (`{ "id", "resource", "label", "media", "transform" }`), as Panneau does for the media
-     * fields of an item: the media items, and the `{ "id", "resource", "transform" }` that
-     * blocks stored, or that the page's cast resolved with their edits (`withMediaIds()`), found
-     * within their library's scope, with one query per library for every block that the lookups
-     * collected (#134). A value keeps its `transform`, the edits of the image for this use. A
-     * media that isn't in its library anymore keeps its id, library and transform. While the
-     * lookups collect, the ids are queued and the blocks are left as they are.
-     *
-     * @param  array<array-key, mixed>  $blocks
-     * @return array<array-key, mixed>
-     */
-    private function withMediaReferences(array $blocks, BlockLookups $lookups): array
-    {
-        $resources = app(ResourceRegistry::class);
-        $libraries = [];
-        $librariesOf = function (Media $field) use ($resources, &$libraries): array {
-            return $libraries[spl_object_id($field)] ??= self::librariesOf($resources, $field);
-        };
-
-        // The ids to find per library
-        $ids = [];
-        foreach ($blocks as $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-            self::mapMedia($this->typeOf($block)?->getFields() ?? [], $block, function (Media $field, mixed $value) use ($librariesOf, &$ids): mixed {
-                foreach (self::mediaEntries($field, $value) as $entry) {
-                    $id = is_array($entry) ? Media::idOf($entry) : null;
-                    $library = is_array($entry) ? self::libraryOf($librariesOf($field), $entry) : null;
-                    if ($id !== null && $library !== null) {
-                        $ids[$library->id()][$id] = true;
-                    }
-                }
-
-                return $value;
-            });
-        }
-
-        foreach ($ids as $libraryId => $libraryIds) {
-            foreach (array_keys($libraryIds) as $id) {
-                $lookups->queue($libraryId, (string) $id);
-            }
-        }
-        if ($lookups->collecting) {
-            return $blocks;
-        }
-        // Found already, unless the blocks weren't collected
-        $lookups->load();
-
-        $references = function (Media $field, mixed $value) use ($librariesOf, $lookups, $resources): mixed {
-            $libraries = $librariesOf($field);
-            $reference = function (mixed $entry) use ($libraries, $lookups, $resources): mixed {
-                if (is_object($entry)) {
-                    $library = self::libraryOfItem($libraries, $entry);
-                    if ($library !== null) {
-                        return self::mediaReference($resources, $library, $entry);
-                    }
-                    // Not a media of the field's libraries: its id only, never the object
-                    $id = Media::idOf(data_get($entry, 'id'));
-
-                    return $id !== null ? ['id' => $id] : null;
-                }
-                $id = is_array($entry) ? Media::idOf($entry) : null;
-                $library = is_array($entry) ? self::libraryOf($libraries, $entry) : null;
-                $item = $id !== null && $library !== null ? $lookups->item($library->id(), $id) : null;
-                if (! is_array($entry) || $library === null || $item === null) {
-                    return $entry;
-                }
-                $media = self::mediaReference($resources, $library, $item);
-                if (isset($entry['transform'])) {
-                    $media['transform'] = $entry['transform'];
-                }
-
-                return $media;
-            };
-            $convert = fn (mixed $value): mixed => $field->isMultiple()
-                ? (is_array($value) ? array_values(array_map($reference, $value)) : [])
-                : $reference($value);
-
-            return self::isLocalizedMedia($field, $value) && is_array($value)
-                ? array_map($convert, $value)
-                : $convert($value);
-        };
-        foreach ($blocks as $index => $block) {
-            if (is_array($block)) {
-                $blocks[$index] = self::mapMedia($this->typeOf($block)?->getFields() ?? [], $block, $references);
-            }
-        }
-
-        return $blocks;
-    }
-
-    /**
      * Turns the media that the page's cast resolved with the edits they keep
      * (`{ "id": <media>, "transform" }`, `Json::media(transform: true)`) into the values Panneau
      * reads (`{ "id", "resource", "transform" }`), so that they keep their transform: Panneau
@@ -837,7 +614,7 @@ class Blocks extends Repeater
             } elseif ($field instanceof Repeater && is_array($value) && array_is_list($value)) {
                 foreach ($value as $index => $item) {
                     if (is_array($item)) {
-                        $value[$index] = self::mapMedia(self::itemFields($field, $item), $item, $map);
+                        $value[$index] = self::mapMedia($field->fieldsOfBlock($item), $item, $map);
                     }
                 }
                 $values[$name] = $value;
@@ -845,26 +622,6 @@ class Blocks extends Repeater
         }
 
         return $values;
-    }
-
-    /**
-     * The fields of an item of a repeater: its fields, or those of the item's type.
-     *
-     * @param  array<array-key, mixed>  $item
-     * @return list<Field>
-     */
-    private static function itemFields(Repeater $field, array $item): array
-    {
-        if ($field->types === null) {
-            return $field->fields;
-        }
-        foreach ($field->types as $type) {
-            if ($type->id() === ($item['type'] ?? null)) {
-                return $type->getFields();
-            }
-        }
-
-        return [];
     }
 
     /**
@@ -883,67 +640,11 @@ class Blocks extends Repeater
     }
 
     /**
-     * A reference to a media item of a library, as Panneau gives it for the media fields of an
-     * item: its id, its library, its label and its `MediaInfo`.
-     *
-     * @return array{id: string, resource: string, label?: string, media: array<string, mixed>}
-     */
-    private static function mediaReference(ResourceRegistry $resources, MediaResource $library, object $item): array
-    {
-        $reference = ['id' => $resources->repository($library)->id($item), 'resource' => $library->id()];
-        $label = $library->mediaLabel($item);
-        if ($label !== null) {
-            $reference['label'] = $label;
-        }
-        $reference['media'] = $library->media($item);
-
-        return $reference;
-    }
-
-    /**
-     * The entries of the serialized value of a media field: one, a list, or those of every
-     * locale.
-     *
-     * @return list<mixed>
-     */
-    private static function mediaEntries(Media $field, mixed $value): array
-    {
-        $values = self::isLocalizedMedia($field, $value) && is_array($value) ? array_values($value) : [$value];
-        $entries = [];
-        foreach ($values as $localized) {
-            if ($field->isMultiple()) {
-                array_push($entries, ...(is_array($localized) ? array_values($localized) : []));
-            } else {
-                $entries[] = $localized;
-            }
-        }
-
-        return $entries;
-    }
-
-    /**
      * Whether the value of a media field is keyed by locale.
      */
     private static function isLocalizedMedia(Media $field, mixed $value): bool
     {
         return $field->isLocalized() && is_array($value) && ! array_is_list($value) && ! array_key_exists('id', $value);
-    }
-
-    /**
-     * The library of a stored value: the `resource` it keeps, among the libraries, or the only
-     * one.
-     *
-     * @param  array<string, MediaResource>  $libraries
-     * @param  array<array-key, mixed>  $entry
-     */
-    private static function libraryOf(array $libraries, array $entry): ?MediaResource
-    {
-        $named = $entry['resource'] ?? null;
-        if (is_string($named)) {
-            return $libraries[$named] ?? null;
-        }
-
-        return count($libraries) === 1 ? reset($libraries) : null;
     }
 
     /**

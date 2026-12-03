@@ -113,9 +113,9 @@ final class ServiceProvider extends BaseServiceProvider
             'Laravel\\Fortify\\Fortify' => 'laravel/fortify',
         ],
         'panneau' => [
-            // The newest interface of the adapter, in laravel-panneau since 5.0.0-alpha.27. composer.json
-            // conflicts with the releases below 5.0.0-alpha.31, which moved some blocks on save.
-            'Panneau\\Contracts\\Repositories\\PreloadsFields' => 'folklore/laravel-panneau ^5.0.0-alpha.31',
+            // An interface of the adapter. composer.json conflicts with the releases below 5.0.0-alpha.35,
+            // whose ItemSerializer doesn't turn the relations and media of blocks into references.
+            'Panneau\\Contracts\\Repositories\\Duplicable' => 'folklore/laravel-panneau ^5.0.0-alpha.35',
         ],
         'http' => [],
         'assets' => [],

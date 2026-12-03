@@ -3,6 +3,8 @@
 namespace Folklore\Tests\Feature\Panneau;
 
 use Cviebrock\EloquentSluggable\ServiceProvider as SluggableServiceProvider;
+use Folklore\Contracts\Entities\Entity;
+use Folklore\Contracts\Entities\HasBlocks;
 use Folklore\Contracts\Repositories\Pages;
 use Folklore\Locale\LocaleServiceProvider;
 use Folklore\Mediatheque\Contracts\Mediatheque;
@@ -12,9 +14,14 @@ use Folklore\Panneau\Fields\Blocks;
 use Folklore\Tests\Feature\Panneau\Fixtures\ConformanceServiceProvider;
 use Folklore\Tests\Feature\Panneau\Fixtures\PagesServiceProvider;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Panneau\Media\MediaReferences;
+use Panneau\Resources\ItemSerializer;
+use Panneau\Resources\Resource;
+use Panneau\Resources\ResourceRegistry;
 
 /**
  * The page fields through Panneau's API, on the pages module's repository, which stores blocks
@@ -101,6 +108,48 @@ class PageFieldsApiTest extends PanneauTestCase
     private function page(array $data): string
     {
         return $this->app->make(Pages::class)->create($data)->id();
+    }
+
+    /**
+     * The blocks of an item as Panneau's API serializes them, with the references of a request.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function serializedBlocks(array $blocks): mixed
+    {
+        $item = new class($blocks) implements Entity, HasBlocks
+        {
+            /**
+             * @param  list<array<string, mixed>>  $blocks
+             */
+            public function __construct(private readonly array $blocks) {}
+
+            public function id(): string
+            {
+                return '1';
+            }
+
+            public function blocks(): Collection
+            {
+                return new Collection($this->blocks);
+            }
+        };
+        // The blocks only: the pages resource reads the values of a page
+        $resource = new class extends Resource
+        {
+            public function repository(): string
+            {
+                return Pages::class;
+            }
+
+            public function fields(): array
+            {
+                return [Blocks::make('blocks')];
+            }
+        };
+        $references = new MediaReferences($this->app->make(ResourceRegistry::class), Request::create('/'));
+
+        return $this->app->make(ItemSerializer::class)->serialize($resource, $item, ['blocks'], [], $references)['blocks'] ?? null;
     }
 
     public function test_a_page_is_saved_with_its_blocks_and_nested_blocks()
@@ -247,7 +296,7 @@ class PageFieldsApiTest extends PanneauTestCase
         };
 
         $this->assertSame($queries($one), $queries($three));
-        $this->getJson(self::PATH.'/'.$three)->assertJsonPath('data.blocks.2.section.label', fn (mixed $label): bool => $this->pageLabel($label) === 'Rubrique 3');
+        $this->getJson(self::PATH.'/'.$three)->assertJsonPath('data.blocks.2.section.label', 'Rubrique 3');
     }
 
     public function test_the_images_of_blocks_are_media_references_with_their_transform()
@@ -284,9 +333,7 @@ class PageFieldsApiTest extends PanneauTestCase
     public function test_a_media_model_in_a_block_is_a_media_reference()
     {
         $image = $this->image();
-        $field = Blocks::make('blocks');
-
-        $serialized = $field->serialize([['type' => 'image', 'image' => $image], ['type' => 'gallery', 'images' => [$image]]]);
+        $serialized = $this->serializedBlocks([['type' => 'image', 'image' => $image], ['type' => 'gallery', 'images' => [$image]]]);
 
         $this->assertIsArray($serialized);
         $reference = $serialized[0]['image'];
@@ -371,7 +418,7 @@ class PageFieldsApiTest extends PanneauTestCase
         $image = $this->image();
         $transform = ['rotate' => 90];
 
-        $serialized = Blocks::make('blocks')->serialize([
+        $serialized = $this->serializedBlocks([
             ['type' => 'partners', 'partners' => [['logo' => $image], ['logo' => ['id' => $image, 'transform' => $transform]], ['logo' => ['id' => null]]]],
             ['type' => 'hero', 'hero' => ['background' => $image]],
         ]);
@@ -452,37 +499,17 @@ class PageFieldsApiTest extends PanneauTestCase
             $row = 'data.'.($index + 4);
             $response
                 ->assertJsonPath("{$row}.title.fr", 'Page '.$index)
-                ->assertJsonPath("{$row}.blocks.0.section.label", fn (mixed $label): bool => $this->pageLabel($label) === 'Rubrique '.($index + 1))
+                ->assertJsonPath("{$row}.blocks.0.section.label", 'Rubrique '.($index + 1))
                 ->assertJsonPath("{$row}.blocks.1.image.label", 'Image '.($index + 1))
-                ->assertJsonPath("{$row}.blocks.2.blocks.0.section.label", fn (mixed $label): bool => $this->pageLabel($label) === 'Rubrique '.(($index + 1) % 4 + 1))
+                ->assertJsonPath("{$row}.blocks.2.blocks.0.section.label", 'Rubrique '.(($index + 1) % 4 + 1))
                 ->assertJsonPath("{$row}.blocks.2.blocks.1.images.0.label", 'Image '.(($index + 1) % 4 + 1))
-                ->assertJsonPath("{$row}.blocks.2.blocks.2.blocks.0.section.label", fn (mixed $label): bool => $this->pageLabel($label) === 'Rubrique '.(($index + 2) % 4 + 1));
+                ->assertJsonPath("{$row}.blocks.2.blocks.2.blocks.0.section.label", 'Rubrique '.(($index + 2) % 4 + 1));
         }
         // A list reads the same blocks as an item
         $this->assertSame(
             $this->getJson(self::PATH.'/'.$response->json('data.7.id'))->json('data.blocks'),
             $response->json('data.7.blocks'),
         );
-    }
-
-    public function test_the_related_items_of_blocks_are_found_again_in_the_next_job_or_request()
-    {
-        $section = $this->page(['title' => ['fr' => 'Avant'], 'type' => 'section']);
-        $field = Blocks::make('blocks');
-        $label = function () use ($field, $section): mixed {
-            $serialized = $field->serialize([['type' => 'section', 'section' => $section]]);
-
-            return is_array($serialized) ? $this->pageLabel(data_get($serialized, '0.section.label')) : null;
-        };
-
-        $this->assertSame('Avant', $label());
-        $this->app->make(Pages::class)->update($section, ['title' => ['fr' => 'Après']]);
-        // A queue worker forgets the scoped instances after each job
-        $this->app->forgetScopedInstances();
-        $this->assertSame('Après', $label());
-        $this->app->make(Pages::class)->update($section, ['title' => ['fr' => 'Encore']]);
-        $this->app->instance('request', Request::create('/'));
-        $this->assertSame('Encore', $label());
     }
 
     /**
@@ -575,9 +602,9 @@ class PageFieldsApiTest extends PanneauTestCase
 
         $created->assertCreated()
             ->assertJsonPath('data.parent.id', $page)
-            ->assertJsonPath('data.parent.label', fn (mixed $label): bool => $this->pageLabel($label) === 'Page')
+            ->assertJsonPath('data.parent.label', 'Page')
             ->assertJsonPath('data.blocks.0.section.id', $section)
-            ->assertJsonPath('data.blocks.0.section.label', fn (mixed $label): bool => $this->pageLabel($label) === 'Rubrique');
+            ->assertJsonPath('data.blocks.0.section.label', 'Rubrique');
         $this->getJson('/panneau/api/resources/sections')->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $section);
@@ -628,14 +655,5 @@ class PageFieldsApiTest extends PanneauTestCase
         $created->assertCreated()
             ->assertJsonPath('data.slug.fr', 'ete-2026')
             ->assertJsonPath('data.slug.en', 'summer-2026');
-    }
-
-    /**
-     * The French label of a reference to a page: laravel-panneau gives it as a text in the
-     * current locale from 5.0.0-alpha.35, keyed by locale before.
-     */
-    private function pageLabel(mixed $label): mixed
-    {
-        return is_array($label) ? ($label['fr'] ?? null) : $label;
     }
 }
