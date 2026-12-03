@@ -193,7 +193,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer require --dev "laravel/framework:13.*" "folklore/laravel-panneau:dev-v5.x as 5.0.0-alpha.36" "orchestra/testbench:11.*" --no-interaction --no-update
+          composer require --dev "laravel/framework:13.*" "folklore/laravel-panneau:5.x-dev as 5.0.0-alpha.36" "orchestra/testbench:11.*" --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
