@@ -13,12 +13,12 @@ Categories: **PUBLIC** (semver-covered API that sites implement, extend, call, b
 | Category | Files |
 |---|---|
 | PUBLIC | 157 |
-| INTERNAL | 82 |
+| INTERNAL | 81 |
 | DEPRECATED-1.x | 13 |
-| REMOVE | 17 |
+| REMOVE | 18 |
 | **Total** | **269** |
 
-Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fields/LegacyPageSlug.php`, `Upgrade/SchemaNode.php`. All three stay INTERNAL.
+Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fields/LegacyPageSlug.php`, `Upgrade/SchemaNode.php`. `BlockLookups` is removed ([#218](https://github.com/folkloreinc/laravel-folklore/issues/218)); the other two stay INTERNAL.
 
 ## Classes by module
 
@@ -196,7 +196,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Panneau/Fields/Pages.php` | PUBLIC | yes | Documented field (architecture.md:288); nothing extends it. |
 | `Panneau/Fields/PageSlug.php` | PUBLIC | no (Q10) | Documented field (architecture.md:295); `LegacyPageSlug` relays to it. See method level. |
 | `Panneau/Fields/Role.php` | PUBLIC | no | Field of the `Users` resource (architecture.md:341, `Fields\Role`); a site's users resource uses it. |
-| `Panneau/Fields/BlockLookups.php` | INTERNAL | already final | Already `@internal`: per-request lookups of the `Blocks` field (only Blocks.php uses it). |
+| `Panneau/Fields/BlockLookups.php` | REMOVE | already final | Removed ([#218](https://github.com/folkloreinc/laravel-folklore/issues/218)): Panneau's `ItemSerializer` finds the relations and media of blocks, within the scope of the request. |
 | `Panneau/Fields/LegacyPageSlug.php` | INTERNAL | already final | Already `@internal` and `@deprecated`: 1.x admin compatibility of `PageSlug::setRoutesResolver()`. |
 | `Panneau/Resources/Pages.php` | PUBLIC | no (install extends it) | folklore:install writes `App\Panneau\Resources\Pages extends` it (InstallCommand.php:166); architecture.md:313-343. See method level. |
 | `Panneau/Resources/Users.php` | PUBLIC | no (install extends it) | Same (InstallCommand.php:187). |
@@ -425,7 +425,7 @@ Rule used: on the public base classes, the 1.x protected methods stay public API
 | `Resources\Users` | `fields()`, `list()`, `nameField()`, `emailField()`, `passwordField()`, `roleField()` (architecture.md:343) | `usersTable()` |
 | `Resources\Medias` | `mediaTypes()` (architecture.md:342), `fields()`, `list()`; `file()` overrides MediathequeResource | none |
 | `Resources\Concerns\EditsFields` | `insertAfter()`, `insertBefore()`, `replaceField()`, `withoutFields()`, `localized()` (architecture.md:343) | `adminLocales()`, `trans()` |
-| `Fields\Blocks` | `types()`, `onlyTypes()`, `exceptTypes()`, `maxDepth()`, `blockTypes()` (architecture.md:299-309 overrides it and reads Panneau's `$types` cache), `preload()` (architecture.md:294), `blocksOf()` (urbania.media and a client site override it), `level()`, `depthLimit()`, `DEFAULT_MAX_DEPTH` | `nestedIn()`, the protected properties `$givenTypes`, `$onlyTypes`, `$exceptTypes`, `$maxDepth`, `$level`, `$parentField`. |
+| `Fields\Blocks` | `types()`, `onlyTypes()`, `exceptTypes()`, `maxDepth()`, `blockTypes()` (architecture.md:299-309 overrides it and reads Panneau's `$types` cache), `fieldsOfBlock()` (Panneau's `ItemSerializer` reads it; `preload()` is removed, [#218](https://github.com/folkloreinc/laravel-folklore/issues/218)), `blocksOf()` (urbania.media and a client site override it), `level()`, `depthLimit()`, `DEFAULT_MAX_DEPTH` | `nestedIn()`, the protected properties `$givenTypes`, `$onlyTypes`, `$exceptTypes`, `$maxDepth`, `$level`, `$parentField`. |
 | `Fields\PageSlug` | `notUnique()` (moves to Panneau's `Slug`, see [Coordinated with laravel-panneau](#coordinated-with-laravel-panneau)), `parentField()`, `url()` (Panneau's), `$parentField` | `pageUrl()`, `isHome()`, `findPage()` (Q10: `url()` is the documented way) |
 | `Fields\Role` | constructor | `roles()`, `rolesModule()` (protected static) |
 | `EntitiesRepository`, `SearchableEntitiesRepository` | the classes stay public and extensible (Q3, corrected): `RESERVED_PARAMS`, the constructor, the methods of Panneau's repository contracts, and the protected extension points `scoped()`, `toEntitiesQuery()`, `filters()`, `valuesForCreate()`, `connection()`; their behaviour is documented (architecture.md, "Repository adapter") | none |
@@ -517,4 +517,4 @@ Uses found in the sites of the Folklore workspace (2026-12-02) that the first de
 Decided in laravel-panneau, with changes here:
 
 - The protected properties of Panneau's fields become `@internal`: `Panneau\Fields\Page`, `Pages` and `PageSlug` call setters instead; `Slug::notUnique()` moves to Panneau; a protected `readValue()` replaces the reads of `$resolveUsing`.
-- `Panneau\Resources\Pages` stops overriding Panneau's internal `allFields()`, and `Panneau\Fields\BlockLookups` stops calling `repositoryScope()`.
+- `Panneau\Resources\Pages` stops overriding Panneau's internal `allFields()`, and `Panneau\Fields\BlockLookups`, which called `repositoryScope()`, is removed ([#218](https://github.com/folkloreinc/laravel-folklore/issues/218)).
