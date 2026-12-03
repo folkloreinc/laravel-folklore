@@ -485,6 +485,75 @@ class PageFieldsApiTest extends PanneauTestCase
         $this->assertSame('Encore', $label());
     }
 
+    /**
+     * The blocks of a page, and of the same page in a list, as the API gives them: the
+     * relations and media of blocks, of their repeaters and groups and of nested blocks, those
+     * that are gone included (#218).
+     */
+    public function test_the_blocks_of_a_page_are_serialized_as_before()
+    {
+        $section = $this->page(['title' => ['fr' => 'Rubrique'], 'type' => 'section']);
+        $one = $this->image('Image 1');
+        $two = $this->image('Image 2');
+        $transform = ['crop' => ['x' => 0, 'y' => 0, 'width' => 1, 'height' => 1], 'rotate' => 90];
+        $id = $this->postJson(self::PATH, ['title' => ['fr' => 'Page'], 'blocks' => [
+            ['type' => 'text', 'body' => 'Texte'],
+            ['type' => 'section', 'section' => $section],
+            ['type' => 'image', 'image' => ['id' => $one->uid, 'transform' => $transform]],
+            ['type' => 'gallery', 'images' => [['id' => $one->uid], ['id' => $two->uid]]],
+            ['type' => 'partners', 'partners' => [
+                ['name' => 'Un', 'logo' => ['id' => $two->uid, 'transform' => $transform]],
+                ['name' => 'Deux', 'logo' => null],
+            ]],
+            ['type' => 'cards', 'cards' => [
+                ['type' => 'quote', 'body' => 'Citation'],
+                ['type' => 'card', 'images' => [['id' => $two->uid]]],
+            ]],
+            ['type' => 'hero', 'hero' => ['title' => 'Titre', 'background' => ['id' => $one->uid]]],
+            ['type' => 'stack', 'title' => 'Pile', 'blocks' => [
+                ['type' => 'section', 'section' => $section],
+                ['type' => 'stack', 'title' => 'Sous-pile', 'blocks' => [
+                    ['type' => 'image', 'image' => ['id' => $two->uid, 'transform' => $transform]],
+                ]],
+            ]],
+        ]])->assertCreated()->json('data.id');
+        // Gone since: a media, and a related page
+        DB::table('pages')->where('id', $id)->update(['data' => str_replace(
+            ['"section":"'.$section.'"', '"logo":null'],
+            ['"section":"999"', '"logo":{"id":"gone"}'],
+            (string) DB::table('pages')->where('id', $id)->value('data'),
+        )]);
+
+        $normalize = function (mixed $blocks) use (&$normalize, $one, $two): mixed {
+            if (is_string($blocks)) {
+                // A thumbnail's URL is signed until a time
+                return (string) preg_replace('#/img/[^/]+/([^/,]+),[^/]*/#', '/img/{signature}/$1/', str_replace([$one->uid, $two->uid], ['{image 1}', '{image 2}'], $blocks));
+            }
+            if (! is_array($blocks)) {
+                return $blocks;
+            }
+            if (isset($blocks['type'], $blocks['id']) && is_string($blocks['id'])) {
+                $blocks['id'] = '{block}';
+            }
+            if (isset($blocks['media']) && is_array($blocks['media'])) {
+                ksort($blocks['media']);
+                // The name of the temporary file the image was ingested from
+                if (isset($blocks['media']['metadata']['filename'])) {
+                    $blocks['media']['metadata']['filename'] = '{filename}';
+                }
+            }
+
+            return array_map($normalize, $blocks);
+        };
+        $expected = json_decode((string) file_get_contents(__DIR__.'/Fixtures/page-blocks.json'), true);
+        $item = $normalize($this->getJson(self::PATH.'/'.$id)->assertOk()->json('data.blocks'));
+        $list = $this->getJson(self::PATH)->assertOk()->json('data');
+        $row = collect($list)->firstWhere('id', $id);
+
+        $this->assertSame($expected, $item);
+        $this->assertSame($expected, $normalize($row['blocks'] ?? null));
+    }
+
     public function test_a_block_type_is_offered_only_if_the_field_allows_it()
     {
         $this->postJson(self::PATH, ['title' => ['fr' => 'Page'], 'blocks' => [['type' => 'unknown']]])
