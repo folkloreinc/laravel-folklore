@@ -77,7 +77,7 @@ Modules are turned on in `config/site.php`, which 1.x already uses (`site.medias
   | `medias` | `folklore/laravel-mediatheque` 2, `folklore/laravel-image` 2 |
   | `pages` | `folklore/laravel-mediatheque` 2 (its models use `HasMedias`), `cviebrock/eloquent-sluggable` |
   | `auth` | `laravel/fortify` |
-  | `panneau` | `folklore/laravel-panneau` 5 (5.0.0-alpha.35 or later) |
+  | `panneau` | `folklore/laravel-panneau` 5 (5.0.0-alpha.36 or later) |
   | `pubnub` | `pubnub/pubnub` |
 
   Google Places still needs `google/apiclient` when it is used, until it moves to Laravel's HTTP client.
@@ -291,7 +291,7 @@ final class SectionsResource extends PagesResource // the pages a field offers: 
 - **`Blocks`** is a `repeater` of typed blocks. Its types are the `BlockTypes` registry's (instances, or closures called in the request, so that labels are translated), or those given to `types()`, narrowed by id with `onlyTypes()` and `exceptTypes()`. A type with a `Blocks` field nests blocks: `maxDepth()` counts levels from the field that sets it, as in 1.x (`maxDepth(1)` nests none), the smallest limit of the nesting applies, `site.blocks.depth` levels from the outermost field (3 by default) when no field sets one, and a type whose blocks would be deeper isn't offered. The blocks of an entity are read from its `blocks()` (`HasBlocks`, or any entity with the method) for a field named `blocks` at the top of the resource, and from block entities, models or arrays. A saved block keeps its id when the item has it where the field is, in a group or a repeater too (`sections.*.blocks`), once in a save.
 - **Block ids.** Each block has its `id`. Saved, a block keeps it only if it is one of the item's blocks, at any level, and no other block of the save kept it, so that a block keeps its identity across saves, and a block of another item is never taken over. The pages repository stores blocks in the page's JSON ([decisions/0023](decisions/0023-blocks-in-the-page.md)), where the id is a property of the block's object (`blk_` and a ULID for a new block), not a row.
 - **Versions.** The adapter's version hashes the attributes of the entity's model only (`getRawOriginal()`, see the repository adapter above). The blocks of a page are in its data, so the version covers them, at every level: a stale form that only changed a block gets a `412`. Blocks kept elsewhere than in the model's attributes (a relation) are not covered.
-- **Relations, media and links inside blocks** are Panneau's: its `ItemSerializer` turns them into references at every level, nested blocks included, with the fields of each block's type (`Blocks::fieldsOfBlock()`), within the scope of the request, in one query per related resource or library for an item or a page of items ([folkloreinc/laravel-panneau#117](https://github.com/folkloreinc/laravel-panneau/issues/117), [#218](https://github.com/folkloreinc/laravel-folklore/issues/218)). `Blocks` gives it the values of the blocks, with their ids, and turns the media that a page's cast resolved with their edits (`{ "id": <media>, "transform" }`, `Json::media(transform: true)`) into the `{ "id", "resource", "transform" }` that Panneau reads, so that they keep their `transform`.
+- **Relations, media and links inside blocks** are Panneau's: its `ItemSerializer` turns them into references at every level, nested blocks included, with the fields of each block's type (`Blocks::levels()`, on Panneau's single traversal of nested fields), within the scope of the request, in one query per related resource or library for an item or a page of items ([folkloreinc/laravel-panneau#117](https://github.com/folkloreinc/laravel-panneau/issues/117), [#218](https://github.com/folkloreinc/laravel-folklore/issues/218)). `Blocks` gives it the values of the blocks, with their ids, and turns the media that a page's cast resolved with their edits (`{ "id": <media>, "transform" }`, `Json::media(transform: true)`) into the `{ "id", "resource", "transform" }` that Panneau reads, so that they keep their `transform`.
 - **`PageSlug`** is a `slug`, localized and from the `title` by default, read from the item's `slug($locale)` in Panneau's locales. Its check gives the page's URL from `Pages\PageRoutes`: `page`, or `page_with_parent` with the slug of the page of the form's `parent` field (`parentField()`, null for pages without a parent), and the prefix in front of the slug. The parent is found through the pages repository, not within the resource's scope: it only gives the URL. It is disabled for the home page (its `handle` is `home`). `url()` replaces the URL, for other routes.
 - **Unique slugs.** `PageSlug` is unique by default (`notUnique()` turns it off). The pages repository implements `ChecksSlugs` on its `slug_{locale}` columns, across the types of pages: it leaves the `type` params of the scope out of the lookup. Another resource's repository needs the `Repositories\Concerns\ChecksSlugs` trait.
 - **Not covered yet.** A field common to every type of a field (1.x sites' `withPlacements()`) is added by a subclass:
@@ -311,6 +311,8 @@ final class SectionsResource extends PagesResource // the pages a field offers: 
       }
   }
   ```
+
+  The subclass caches its types in a property of its own. `Blocks` keeps its types in Panneau's `Repeater`, whose `$types` is private: a subclass that reads or writes `$this->types` gets an `Undefined property` error, and the admin answers with a 500.
 
 
 ### Standard resources
@@ -433,7 +435,7 @@ The module namespaces are named with the contracts. 1.x classes that move into a
 | `cviebrock/eloquent-sluggable` | Suggested (pages module) | Same |
 | `folklore/laravel-locale ^8.1` | Suggested (localized routes, view composers) | Same |
 | `laravel/fortify` | Suggested (auth module) | Same |
-| `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.35`, whose `ItemSerializer` turns the relations, media and links inside blocks into references. Its pre-releases below 5.0.0-alpha.35 conflict, and CI runs the tests on 5.0.0-alpha.35; 1.x doesn't conflict, though the Panneau 1.x fields are removed |
+| `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.36`, whose single traversal of nested fields `Blocks` is built on, and whose `ItemSerializer` turns the relations, media and links inside blocks into references. Its pre-releases below 5.0.0-alpha.36 conflict, and CI runs the tests on 5.0.0-alpha.36; 1.x doesn't conflict, though the Panneau 1.x fields are removed |
 | `guzzlehttp/guzzle`, `parsecsv/php-parsecsv`, `pubnub/pubnub` | Suggested (services) | Same |
 | `google/apiclient` | Removed | Suggested, for Places until it moves to Laravel's HTTP client |
 | `laravel/scout` | Suggested (`$searchesWithScout`) | Suggested, `^11.11` |

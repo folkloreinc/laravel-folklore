@@ -365,12 +365,6 @@ class Blocks extends Repeater
         return $this->keepIds($value, $allowed, $context->shared(self::class.':kept', fn (): ArrayObject => new ArrayObject));
     }
 
-    public function prepareAbsent(string $path, SaveContext $context): void
-    {
-        $this->syncTypes();
-        parent::prepareAbsent($path, $context);
-    }
-
     /**
      * Keeps the id of each block that the item has, and that no other block of the save kept:
      * the blocks of a block first.

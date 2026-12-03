@@ -39,7 +39,7 @@
         "folklore/laravel-image": "^2.0.0-alpha.1",
         "folklore/laravel-locale": "^8.1",
         "folklore/laravel-mediatheque": "^2.0.0-alpha.10",
-        "folklore/laravel-panneau": "dev-feature/341-traversal-tests-and-docs#b6fbf4f8 as 5.0.0-alpha.36",
+        "folklore/laravel-panneau": "dev-v5.x as 5.0.0-alpha.36",
         "google/apiclient": "^2.18",
         "guzzlehttp/guzzle": "^7.15.2|^8.0.1",
         "larastan/larastan": "^3.0",
@@ -56,7 +56,7 @@
     "conflict": {
         "folklore/laravel-image": "<2.0.0-alpha.1",
         "folklore/laravel-mediatheque": "<2.0.0-alpha.10",
-        "folklore/laravel-panneau": ">=5.0.0-alpha.1,<5.0.0-alpha.35"
+        "folklore/laravel-panneau": ">=5.0.0-alpha.1,<5.0.0-alpha.36"
     },
     "autoload": {
         "psr-4": {
@@ -93,7 +93,7 @@
         "folklore/laravel-mediatheque": "The medias module (^2.0.0-alpha.10), and the pages module, whose models use its HasMedias.",
         "folklore/laravel-image": "The image sizes of the medias module (^2.0.0-alpha.1).",
         "folklore/laravel-locale": "The localized routes and the view composers (^8.1). The pages module reads its locale.locales when it is installed.",
-        "folklore/laravel-panneau": "The panneau module: the Panneau 5 adapter of the repositories, and its standard resources (^5.0.0-alpha.35).",
+        "folklore/laravel-panneau": "The panneau module: the Panneau 5 adapter of the repositories, and its standard resources (^5.0.0-alpha.36).",
         "cviebrock/eloquent-sluggable": "The pages module.",
         "laravel/fortify": "The auth module (^1.13).",
         "laravel/scout": "Searching the typed query of a repository through a search engine ($searchesWithScout, ^11.11).",
@@ -105,10 +105,5 @@
         "rector/rector": "The Rector rules of the upgrade from 1.1 (Folklore\\Rector\\FolkloreSetList::UPGRADE_2_0)."
     },
     "minimum-stability": "dev",
-    "prefer-stable": true,
-    "repositories": [{
-        "name": "panneau-traversal",
-        "type": "vcs",
-        "url": "https://github.com/folkloreinc/laravel-panneau"
-    }]
+    "prefer-stable": true
 }
