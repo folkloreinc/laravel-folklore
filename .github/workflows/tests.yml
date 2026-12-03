@@ -57,7 +57,7 @@ jobs:
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
-        run: COLUMNS=200 composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
+        run: composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
 
       - name: Run tests
         run: vendor/bin/phpunit
@@ -155,7 +155,7 @@ jobs:
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
-        run: COLUMNS=200 composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
+        run: composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
 
       - name: Run tests
         run: vendor/bin/phpunit
@@ -197,7 +197,7 @@ jobs:
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
-        run: COLUMNS=200 composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|folklore/[a-z-]+) "
+        run: composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|folklore/[a-z-]+) "
 
       - name: Run tests
         run: vendor/bin/phpunit
@@ -258,7 +258,7 @@ jobs:
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
-        run: COLUMNS=200 composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
+        run: composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
 
       - name: Run tests
         run: vendor/bin/phpunit
@@ -330,7 +330,7 @@ jobs:
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
-        run: COLUMNS=200 composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
+        run: composer show | grep -E "^(laravel/framework|orchestra/testbench|phpunit/phpunit|guzzlehttp/[a-z-]+|folklore/[a-z-]+) "
 
       - name: Run tests
         run: vendor/bin/phpunit
@@ -382,7 +382,7 @@ jobs:
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
-        run: COLUMNS=200 composer show | grep -E "^(laravel/framework|orchestra/testbench|folklore/[a-z-]+) "
+        run: composer show | grep -E "^(laravel/framework|orchestra/testbench|folklore/[a-z-]+) "
 
       - name: Check out @panneau/protocol
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
