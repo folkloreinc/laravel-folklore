@@ -565,6 +565,10 @@ class PageFieldsApiTest extends PanneauTestCase
                 if (isset($blocks['media']['metadata']['filename'])) {
                     $blocks['media']['metadata']['filename'] = '{filename}';
                 }
+                // MySQL and PostgreSQL give the keys of a JSON column in another order
+                if (isset($blocks['media']['metadata']) && is_array($blocks['media']['metadata'])) {
+                    ksort($blocks['media']['metadata']);
+                }
             }
 
             return array_map($normalize, $blocks);
