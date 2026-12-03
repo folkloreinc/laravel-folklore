@@ -179,9 +179,14 @@ class PageFieldsTest extends TestCase
     {
         $blocks = new class('blocks') extends Blocks
         {
+            /**
+             * @var list<BlockType>|null
+             */
+            private ?array $placed = null;
+
             public function blockTypes(): array
             {
-                return $this->types ??= array_map(fn (BlockType $type): BlockType => (clone $type)->fields([
+                return $this->placed ??= array_map(fn (BlockType $type): BlockType => (clone $type)->fields([
                     Text::make('placement'),
                     ...$type->getFields(),
                 ]), parent::blockTypes());
