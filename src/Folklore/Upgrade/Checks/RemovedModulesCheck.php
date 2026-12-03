@@ -16,8 +16,10 @@ use Folklore\Upgrade\Site;
  * Panneau 5's, which the 1.x admin can't use. Their `PageSlug::setRoutesResolver()`, which
  * the 1.x admin calls at boot, is kept while laravel-panneau 1.x is installed, so that the
  * site boots.
+ *
+ * @internal
  */
-class RemovedModulesCheck implements Check
+final class RemovedModulesCheck implements Check
 {
     /**
      * The modules of `config/site.php` that 2.0 removes.
@@ -114,6 +116,11 @@ class RemovedModulesCheck implements Check
         'Folklore\\Panneau\\Resources\\Medias',
     ];
 
+    /**
+     * @param  bool|null  $hasPanneau5  Whether Panneau 5 is installed; null: it is looked up.
+     */
+    public function __construct(private readonly ?bool $hasPanneau5 = null) {}
+
     public function title(): string
     {
         return 'Removed modules';
@@ -186,9 +193,9 @@ class RemovedModulesCheck implements Check
      * Whether Panneau 5 is installed: without it, a reference to a class of the plugin is
      * the 1.x admin's.
      */
-    protected function hasPanneau5(): bool
+    private function hasPanneau5(): bool
     {
-        return class_exists('Panneau\\Fields\\Slug');
+        return $this->hasPanneau5 ?? class_exists('Panneau\\Fields\\Slug');
     }
 
     /**

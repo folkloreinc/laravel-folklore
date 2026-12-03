@@ -19,8 +19,10 @@ use Throwable;
  * owner type, the orphans, the broken references, the shared blocks, the data whose `id`,
  * `type` or `handle` differs from its row's, the depth and the types.
  * It also reports the deprecated `site.pages.blocks`, and the schemas that can't be read.
+ *
+ * @internal
  */
-class BlocksCheck implements Check
+final class BlocksCheck implements Check
 {
     public const KEEP_TABLES = 'Keep `blocks` and `blocks_pivot` until every model that holds blocks is converted, on every database.';
 

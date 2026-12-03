@@ -4,6 +4,8 @@ namespace Folklore\Upgrade;
 
 /**
  * How much a finding of `folklore:upgrade --check` matters.
+ *
+ * @internal
  */
 enum Severity: string
 {

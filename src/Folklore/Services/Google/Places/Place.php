@@ -10,6 +10,9 @@ use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
+/**
+ * @internal
+ */
 class Place implements Arrayable, Location
 {
     protected $place;

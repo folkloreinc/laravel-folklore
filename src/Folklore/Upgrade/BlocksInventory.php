@@ -18,6 +18,8 @@ use Throwable;
  * The rows of `blocks` and `blocks_pivot` of a 1.1 site, read with the references to them in
  * the JSON of its models, for `folklore:upgrade --check` (docs/decisions/0026): what the
  * conversion covers, and what it can't.
+ *
+ * @internal
  */
 final class BlocksInventory
 {

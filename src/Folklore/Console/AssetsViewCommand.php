@@ -7,7 +7,11 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\Factory as FactoryContract;
 use Illuminate\Filesystem\Filesystem;
 
-class AssetsViewCommand extends Command
+/**
+ * @deprecated `assets:view` serves the webpack asset manifest until Vite helpers replace it
+ * (docs/decisions/0012). Removed in 3.0.
+ */
+final class AssetsViewCommand extends Command
 {
     /**
      * The name and signature of the console command.

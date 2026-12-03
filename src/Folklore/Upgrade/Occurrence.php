@@ -4,6 +4,8 @@ namespace Folklore\Upgrade;
 
 /**
  * A line of the site's code that a check matched.
+ *
+ * @internal
  */
 final readonly class Occurrence
 {

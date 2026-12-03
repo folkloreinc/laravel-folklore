@@ -11,8 +11,10 @@ use RuntimeException;
  * it finds a method and whether it returns a literal array, replaces or removes methods,
  * comments one, swaps interfaces and adds imports, and leaves the rest of the file, its
  * comments and its layout, as it is.
+ *
+ * @internal
  */
-class ModelFile
+final class ModelFile
 {
     /**
      * The names that make a method's return depend on something else than its code.

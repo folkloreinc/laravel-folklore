@@ -121,6 +121,8 @@ class Users extends Resource
 
     /**
      * The table of the users: the users repository's model's, or `users`.
+     *
+     * @internal
      */
     protected function usersTable(): string
     {

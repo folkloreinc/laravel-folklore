@@ -6,8 +6,11 @@ use Illuminate\Support\Str;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputOption;
 
+/**
+ * @internal
+ */
 #[AsCommand(name: 'make:repository-contract')]
-class RepositoryContractMakeCommand extends GeneratorCommand
+final class RepositoryContractMakeCommand extends GeneratorCommand
 {
     /**
      * The console command name.
@@ -15,17 +18,6 @@ class RepositoryContractMakeCommand extends GeneratorCommand
      * @var string
      */
     protected $name = 'make:repository-contract';
-
-    /**
-     * The name of the console command.
-     *
-     * This name is used to identify the command during lazy loading.
-     *
-     * @var string|null
-     *
-     * @deprecated
-     */
-    protected static $defaultName = 'make:repository-contract';
 
     /**
      * The console command description.

@@ -136,13 +136,7 @@ class UpgradeCheckTest extends TestCase
 
     public function test_without_panneau_5_the_1x_fields_named_as_the_plugins_break()
     {
-        $check = new class extends RemovedModulesCheck
-        {
-            protected function hasPanneau5(): bool
-            {
-                return false;
-            }
-        };
+        $check = new RemovedModulesCheck(hasPanneau5: false);
 
         $fields = $this->finding($this->check($check), '`Blocks`, `Page` and `PageSlug`');
 
@@ -194,13 +188,7 @@ class UpgradeCheckTest extends TestCase
         $this->assertNull($this->finding($findings, '`Medias` resource', required: false));
 
         // Without Panneau 5, `Resources\Medias` is the resource of the 1.x admin
-        $check = new class extends RemovedModulesCheck
-        {
-            protected function hasPanneau5(): bool
-            {
-                return false;
-            }
-        };
+        $check = new RemovedModulesCheck(hasPanneau5: false);
         $this->assertSame(
             ['config/panneau.php:4 (Folklore\\Panneau\\Resources\\Medias)'],
             $this->finding($this->checkFiles($check, $files), '`Medias` resource')->locations,
@@ -1006,15 +994,7 @@ class UpgradeCheckTest extends TestCase
      */
     private function mediasCheck(bool $keepsAlias): MediasCheck
     {
-        return new class($keepsAlias) extends MediasCheck
-        {
-            public function __construct(private bool $keepsAlias) {}
-
-            protected function keepsLegacyHasMedias(): bool
-            {
-                return $this->keepsAlias;
-            }
-        };
+        return new MediasCheck(keepsLegacyHasMedias: $keepsAlias);
     }
 
     private function turnModulesOff(): void

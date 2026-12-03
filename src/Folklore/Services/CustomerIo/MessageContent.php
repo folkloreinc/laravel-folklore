@@ -4,6 +4,9 @@ namespace Folklore\Services\CustomerIo;
 
 use Folklore\Contracts\Services\CustomerIo\MessageContent as MessageContentContract;
 
+/**
+ * @internal
+ */
 class MessageContent implements MessageContentContract
 {
     protected $data;

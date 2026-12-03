@@ -60,6 +60,8 @@ trait GivesBlockIds
      * The lists of the model's blocks, by JSON attribute and path.
      *
      * @return array<string, array<string, BlocksType>>
+     *
+     * @internal
      */
     protected function blockPaths(Model $model): array
     {

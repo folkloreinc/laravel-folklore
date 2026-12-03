@@ -40,8 +40,10 @@ use Throwable;
  * `// TODO(folklore-3)` that says why: a method that reads the model or the attribute, the
  * options without a node (`skip`, `get`, `set`, `before_set`, callables, `delete` on a
  * relation that doesn't own its rows), and the macros of a relation.
+ *
+ * @internal
  */
-class JsonSchemaConverter
+final class JsonSchemaConverter
 {
     /**
      * The 1.x methods, and the interface that declares each one.

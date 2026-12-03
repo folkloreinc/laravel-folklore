@@ -5,6 +5,9 @@ namespace Folklore\Support\Concerns;
 use ReflectionClass;
 use ReflectionMethod;
 
+/**
+ * @internal
+ */
 trait AttachToMacroable
 {
     public function attach($macroable)

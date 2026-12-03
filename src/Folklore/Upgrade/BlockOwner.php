@@ -18,6 +18,8 @@ use Throwable;
  * A model whose JSON holds blocks, which `folklore:upgrade` converts from rows of `blocks`
  * (docs/decisions/0023, 0026): the pages model, and the site's models whose schema has
  * `Json::blocks()`.
+ *
+ * @internal
  */
 final readonly class BlockOwner
 {

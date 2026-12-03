@@ -4,6 +4,9 @@ namespace Folklore\Services\CustomerIo;
 
 use Folklore\Contracts\Services\CustomerIo\SubscriptionPreference as SubscriptionPreferenceContract;
 
+/**
+ * @internal
+ */
 class SubscriptionPreference implements SubscriptionPreferenceContract
 {
     protected $topic;

@@ -11,6 +11,9 @@ use Folklore\Support\Concerns\MakesRequests;
 use Illuminate\Support\Collection;
 use ParseCsv\Csv;
 
+/**
+ * @internal
+ */
 class Drive implements DriveContract
 {
     use MakesRequests;

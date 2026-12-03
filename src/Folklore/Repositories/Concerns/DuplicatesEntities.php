@@ -89,6 +89,8 @@ trait DuplicatesEntities
     /**
      * The copy of a model, not saved yet: `replicate()`, without the entity key, with new ids
      * for the blocks of its JSON data, then `prepareDuplicate()`.
+     *
+     * @internal
      */
     protected function replicateForDuplicate(Model $source): Model
     {
@@ -130,6 +132,8 @@ trait DuplicatesEntities
      * the children of a `HasOne` or a `HasMany`, with their relations after a dot.
      *
      * @param  list<string>  $relations
+     *
+     * @internal
      */
     protected function copyDuplicatedRelations(Model $source, Model $copy, array $relations): void
     {

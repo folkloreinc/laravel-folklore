@@ -75,17 +75,10 @@ use PubNub\PNConfiguration;
 use PubNub\PubNub;
 use Ramsey\Uuid\Uuid;
 
-class ServiceProvider extends BaseServiceProvider
+final class ServiceProvider extends BaseServiceProvider
 {
     use RegistersBindings;
 
-    /**
-     * The modules a site turns on in `config/site.php` (`site.modules`), with the
-     * classes each one needs and the package that has them. A module that is off
-     * registers and boots nothing (docs/decisions/0002).
-     *
-     * @var array<string, array<string, string>>
-     */
     /**
      * The stubs of the `make:*` commands, which a site's `stubs/` overrides.
      */
@@ -98,6 +91,13 @@ class ServiceProvider extends BaseServiceProvider
         'repository.full.stub',
     ];
 
+    /**
+     * The modules a site turns on in `config/site.php` (`site.modules`), with the
+     * classes each one needs and the package that has them. A module that is off
+     * registers and boots nothing (docs/decisions/0002).
+     *
+     * @var array<string, array<string, string>>
+     */
     public const MODULES = [
         'medias' => [
             'Folklore\\Mediatheque\\Concerns\\HasMedias' => 'folklore/laravel-mediatheque ^2.0',
@@ -165,6 +165,8 @@ class ServiceProvider extends BaseServiceProvider
     /**
      * Fails early, with the package to require, when an enabled module needs one
      * that isn't installed.
+     *
+     * @internal
      */
     protected function checkModuleRequirements(): void
     {
@@ -184,6 +186,8 @@ class ServiceProvider extends BaseServiceProvider
      * JSON data is laravel-json-data's (docs/decisions/0021). This package plugs into its
      * hooks what the package doesn't know: the 1.x declarations and macros, entities, the
      * mediatheque's usage graph, the pages models and the site's locales.
+     *
+     * @internal
      */
     protected function registerJsonData(): void
     {
@@ -225,6 +229,9 @@ class ServiceProvider extends BaseServiceProvider
         }
     }
 
+    /**
+     * @internal
+     */
     protected function registerRepositories()
     {
         if ($this->moduleEnabled('auth')) {
@@ -272,6 +279,8 @@ class ServiceProvider extends BaseServiceProvider
      * the nodes of JSON data schemas: `Json::media(transform: true)` keeps the edits of the
      * image for this use (the `transform` of an admin's media value), stored as
      * `{ "id": "media://…", "transform": {…} }` when there are some (docs/json-data.md).
+     *
+     * @internal
      */
     protected function bootMediatheque(): void
     {
@@ -312,6 +321,8 @@ class ServiceProvider extends BaseServiceProvider
     /**
      * Pages refer to pages by the `page` key, mapped to the site's page model
      * (`site.pages.model`, docs/decisions/0023).
+     *
+     * @internal
      */
     protected function bootPages(): void
     {
@@ -322,6 +333,8 @@ class ServiceProvider extends BaseServiceProvider
      * Register CustomerIo
      *
      * @return void
+     *
+     * @internal
      */
     protected function registerCustomerIo()
     {
@@ -345,6 +358,8 @@ class ServiceProvider extends BaseServiceProvider
      * Register Google
      *
      * @return void
+     *
+     * @internal
      */
     protected function registerGoogle()
     {
@@ -442,6 +457,9 @@ class ServiceProvider extends BaseServiceProvider
         }
     }
 
+    /**
+     * @internal
+     */
     public function bootMail()
     {
         if ($this->app['config']->get('services.customerio') !== null) {
@@ -454,6 +472,9 @@ class ServiceProvider extends BaseServiceProvider
         }
     }
 
+    /**
+     * @internal
+     */
     public function bootHttp()
     {
         // Routing
@@ -549,6 +570,9 @@ class ServiceProvider extends BaseServiceProvider
         });
     }
 
+    /**
+     * @internal
+     */
     public function bootAuth()
     {
         // Auth
@@ -589,6 +613,9 @@ class ServiceProvider extends BaseServiceProvider
         });
     }
 
+    /**
+     * @internal
+     */
     public function bootPubNubBroadcaster()
     {
         $this->app
@@ -624,6 +651,9 @@ class ServiceProvider extends BaseServiceProvider
             });
     }
 
+    /**
+     * @internal
+     */
     public function bootLocal()
     {
         // Publishes

@@ -4,6 +4,9 @@ namespace Folklore\Services\CustomerIo;
 
 use Folklore\Contracts\Services\CustomerIo\TransactionalMessage as TransactionalMessageContract;
 
+/**
+ * @internal
+ */
 class TransactionalMessage implements TransactionalMessageContract
 {
     protected $data;

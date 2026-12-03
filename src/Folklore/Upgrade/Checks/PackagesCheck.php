@@ -10,8 +10,10 @@ use Folklore\Upgrade\Site;
 /**
  * The packages that 1.1 required and 2.0 only suggests: a site that uses them requires
  * them itself, or Composer removes them when it updates.
+ *
+ * @internal
  */
-class PackagesCheck implements Check
+final class PackagesCheck implements Check
 {
     /**
      * The packages that features outside the module checks need: [class or namespace,

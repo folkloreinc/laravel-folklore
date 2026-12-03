@@ -8,6 +8,9 @@ use Folklore\Contracts\Services\CustomerIo\Newsletter as NewsletterContract;
 use Folklore\Contracts\Services\CustomerIo\NewsletterContent as NewsletterContentContract;
 use Illuminate\Support\Collection;
 
+/**
+ * @internal
+ */
 class Newsletter implements NewsletterContract
 {
     protected $data;

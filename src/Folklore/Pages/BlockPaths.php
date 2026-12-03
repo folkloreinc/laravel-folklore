@@ -61,6 +61,8 @@ final class BlockPaths
      * list or a map, and a condition for each union they are in (`hero[type=video].blocks`). A list of blocks is not walked into: the blocks of its blocks are its own.
      *
      * @return array<string, BlocksType>
+     *
+     * @internal
      */
     public static function in(Type $node): array
     {

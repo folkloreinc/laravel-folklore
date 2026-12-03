@@ -27,8 +27,10 @@ use Throwable;
  * What `folklore:upgrade` changes in a 1.1 site (docs/upgrade.md, step 4): the modules
  * it uses and the media reference key it stores, in `config/site.php`, and the rows of
  * `medias_pivot` that 1.x wrote without a handle for JSON references.
+ *
+ * @internal
  */
-class Upgrade
+final class Upgrade
 {
     /**
      * The path of the site's config file, from its base path.

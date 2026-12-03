@@ -8,8 +8,10 @@ use Folklore\Upgrade\Site;
 
 /**
  * The 1.x API that 2.0 keeps, deprecated until 3.0.
+ *
+ * @internal
  */
-class DeprecatedApiCheck implements Check
+final class DeprecatedApiCheck implements Check
 {
     /**
      * [pattern, what, fix].

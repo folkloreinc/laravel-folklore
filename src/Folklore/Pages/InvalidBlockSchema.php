@@ -10,7 +10,7 @@ use Throwable;
  * The JSON schema of a model could not be read to find its blocks (docs/decisions/0026):
  * `GivesBlockIds` and `folklore:upgrade` stop rather than leave its blocks out.
  */
-class InvalidBlockSchema extends RuntimeException
+final class InvalidBlockSchema extends RuntimeException
 {
     public static function of(Model $model, string $attribute, Throwable $previous): self
     {

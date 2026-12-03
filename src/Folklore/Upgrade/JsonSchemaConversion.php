@@ -7,6 +7,8 @@ namespace Folklore\Upgrade;
  * 1.x declarations: the file that replaces them with `jsonDataSchema()`, or, when they
  * can't be converted without changing what the model reads or writes, why, as a
  * `// TODO(folklore-3)` above the methods.
+ *
+ * @internal
  */
 final readonly class JsonSchemaConversion
 {

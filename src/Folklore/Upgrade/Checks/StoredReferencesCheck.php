@@ -19,8 +19,10 @@ use Throwable;
  * from the database: their paths and keys, whether 2.0 maps their keys, and whether
  * their identifiers match the model and column that the key maps to. A site that wrote
  * `media://12`, by id, sees here that 2.0 reads `media://` by uid.
+ *
+ * @internal
  */
-class StoredReferencesCheck implements Check
+final class StoredReferencesCheck implements Check
 {
     /**
      * How many identifiers of a key are looked up in its model.

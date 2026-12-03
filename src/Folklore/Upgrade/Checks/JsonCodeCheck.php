@@ -18,8 +18,10 @@ use Throwable;
  * strings and syncs their pivots itself. In 2.0, they move to declarations
  * (`getJsonDataRelations()`) or schemas (`jsonDataSchema()`), which the cast resolves and
  * syncs; the paths and keys of their data are in the "Stored JSON references" check.
+ *
+ * @internal
  */
-class JsonCodeCheck implements Check
+final class JsonCodeCheck implements Check
 {
     /**
      * The Folklore models whose JSON attributes are cast with `JsonDataCast`.

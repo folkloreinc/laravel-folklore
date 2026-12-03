@@ -10,8 +10,10 @@ use Folklore\Upgrade\Site;
  * extends `Panneau\Contracts\ResourceItem` and `Entities` extends
  * `Panneau\Contracts\Repository`. 2.0 drops both (decisions/0003), so a type hint or an
  * `instanceof` on them no longer matches Folklore's entities and repositories.
+ *
+ * @internal
  */
-class PanneauContractsCheck implements Check
+final class PanneauContractsCheck implements Check
 {
     /**
      * Panneau's contracts, with Folklore's contract that replaces them.

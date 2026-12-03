@@ -4,6 +4,9 @@ namespace Folklore\Services\CustomerIo;
 
 use Folklore\Contracts\Services\CustomerIo\Campaign as CampaignContract;
 
+/**
+ * @internal
+ */
 class Campaign implements CampaignContract
 {
     protected $data;

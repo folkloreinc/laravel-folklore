@@ -52,6 +52,8 @@ class UserRoleStore implements RoleStore
 
     /**
      * The model of a user: the user, or the model of an entity.
+     *
+     * @internal
      */
     protected function modelOf(Authenticatable $user): ?Model
     {

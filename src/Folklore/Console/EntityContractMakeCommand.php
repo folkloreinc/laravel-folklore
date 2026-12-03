@@ -4,8 +4,11 @@ namespace Folklore\Console;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 
+/**
+ * @internal
+ */
 #[AsCommand(name: 'make:entity-contract')]
-class EntityContractMakeCommand extends GeneratorCommand
+final class EntityContractMakeCommand extends GeneratorCommand
 {
     /**
      * The console command name.
@@ -13,17 +16,6 @@ class EntityContractMakeCommand extends GeneratorCommand
      * @var string
      */
     protected $name = 'make:entity-contract';
-
-    /**
-     * The name of the console command.
-     *
-     * This name is used to identify the command during lazy loading.
-     *
-     * @var string|null
-     *
-     * @deprecated
-     */
-    protected static $defaultName = 'make:entity-contract';
 
     /**
      * The console command description.

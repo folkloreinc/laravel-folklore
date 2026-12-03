@@ -22,8 +22,10 @@ use SplFileInfo;
  * the page model of `site.pages.model`, which is added when it isn't in app/Models. The
  * deprecated `Block` model is only read while its table exists: a site drops it once
  * `folklore:upgrade` has converted its blocks (docs/decisions/0023).
+ *
+ * @internal
  */
-class PagesModelsDiscovery
+final class PagesModelsDiscovery
 {
     public function __construct(
         protected string $directory,

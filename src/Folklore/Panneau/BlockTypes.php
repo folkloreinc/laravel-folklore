@@ -25,10 +25,12 @@ use Panneau\Fields\BlockType;
  * ]);
  * ```
  */
-class BlockTypes
+final class BlockTypes
 {
     /**
      * @var list<BlockType|(Closure(): (BlockType|iterable<BlockType>))>
+     *
+     * @internal
      */
     protected array $registered = [];
 
@@ -78,6 +80,8 @@ class BlockTypes
      * The types of `site.blocks.types` whose entity class declares its fields.
      *
      * @return list<BlockType>
+     *
+     * @internal
      */
     protected function declared(): array
     {

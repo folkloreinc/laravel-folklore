@@ -9,6 +9,8 @@ use Rector\Rector\AbstractRector;
 /**
  * `new Medias($typeFactory)` → `new Medias()`: the medias repository of 2.0 takes no
  * argument.
+ *
+ * @internal
  */
 final class MediasRepositoryConstructorRector extends AbstractRector
 {

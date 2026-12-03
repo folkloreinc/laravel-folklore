@@ -4,6 +4,8 @@ namespace Folklore\Upgrade;
 
 /**
  * A value that `folklore:upgrade` sets in `config/site.php`.
+ *
+ * @internal
  */
 final readonly class ConfigChange
 {

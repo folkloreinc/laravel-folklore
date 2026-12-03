@@ -7,7 +7,10 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 
-class EntityMakeCommand extends Command
+/**
+ * @internal
+ */
+final class EntityMakeCommand extends Command
 {
     /**
      * The name and signature of the console command.

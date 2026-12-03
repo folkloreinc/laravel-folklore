@@ -2,6 +2,9 @@
 
 namespace Folklore\Support;
 
+/**
+ * @internal
+ */
 class Csv
 {
     /**

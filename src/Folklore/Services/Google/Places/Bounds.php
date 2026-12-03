@@ -6,6 +6,9 @@ use Folklore\Contracts\Services\Google\Places\Bounds as BoundsContract;
 use Google\Service\MapsPlaces\GoogleGeoTypeViewport;
 use Illuminate\Contracts\Support\Arrayable;
 
+/**
+ * @internal
+ */
 class Bounds implements Arrayable, BoundsContract
 {
     protected $viewport;
