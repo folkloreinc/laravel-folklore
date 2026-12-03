@@ -539,8 +539,6 @@ abstract class Entities implements EntitiesContract, QueriesEntities
     /**
      * The column that holds the public id of the entities: the model's entity key
      * (`HasEntityKey::getEntityKeyName()`), or its key (docs/decisions/0015).
-     *
-     * @internal
      */
     protected function getEntityKeyName(): string
     {
@@ -554,8 +552,6 @@ abstract class Entities implements EntitiesContract, QueriesEntities
      * its sorts.
      *
      * @return array<string, mixed>
-     *
-     * @internal
      */
     protected function getParamsFromQuery(EntitiesQuery $query): array
     {

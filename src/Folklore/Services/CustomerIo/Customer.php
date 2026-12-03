@@ -6,9 +6,6 @@ use Carbon\Carbon;
 use Folklore\Contracts\Services\CustomerIo\Customer as CustomerContract;
 use Illuminate\Support\Collection;
 
-/**
- * @internal
- */
 class Customer implements CustomerContract
 {
     protected $data;

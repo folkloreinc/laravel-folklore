@@ -14,10 +14,8 @@ use Panneau\Query\ResourceQuery;
  * to its typed query, which applies it to the repository's own fields. The panneau module
  * registers it for those repositories, so that Panneau only offers a search that isn't
  * ignored.
- *
- * @internal
  */
-final class SearchableEntitiesRepository extends RepositoryAdapter implements Searchable
+class SearchableEntitiesRepository extends EntitiesRepository implements Searchable
 {
     public function __construct(Entities&QueriesEntities&SearchesEntities $repository)
     {

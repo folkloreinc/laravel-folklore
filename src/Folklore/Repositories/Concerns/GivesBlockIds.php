@@ -40,8 +40,6 @@ trait GivesBlockIds
      *
      * @param  array<array-key, mixed>  $data
      * @return array<array-key, mixed>
-     *
-     * @internal
      */
     protected function withBlockIds(Model $model, array $data): array
     {

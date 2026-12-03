@@ -4,9 +4,6 @@ namespace Folklore\Entities;
 
 use Folklore\Contracts\Entities\ImageMetadata as ImageMetadataContract;
 
-/**
- * @internal
- */
 class ImageMetadata extends MediaMetadata implements ImageMetadataContract
 {
     public function width(): int

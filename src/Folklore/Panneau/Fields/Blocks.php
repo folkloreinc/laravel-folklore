@@ -558,8 +558,6 @@ class Blocks extends Repeater
      * isn't a list of blocks.
      *
      * @return list<array<array-key, mixed>>|null
-     *
-     * @internal
      */
     protected function blocksOf(mixed $value): ?array
     {

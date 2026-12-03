@@ -4,7 +4,7 @@ namespace Folklore\Tests\Feature\Panneau;
 
 use Cviebrock\EloquentSluggable\ServiceProvider as SluggableServiceProvider;
 use Folklore\Contracts\Entities\Page;
-use Folklore\Panneau\SearchableEntitiesRepository;
+use Folklore\Panneau\EntitiesRepository;
 use Folklore\Tests\Feature\Repositories\Fixtures\PagesByUid;
 use Panneau\Repositories\RepositoryAdapters;
 
@@ -40,7 +40,7 @@ class PagesByEntityKeyTest extends PanneauTestCase
     public function test_the_adapter_creates_and_finds_a_page_by_its_entity_key(): void
     {
         $adapter = $this->app->make(RepositoryAdapters::class)->resolve($this->app->make(PagesByUid::class));
-        $this->assertInstanceOf(SearchableEntitiesRepository::class, $adapter);
+        $this->assertInstanceOf(EntitiesRepository::class, $adapter);
 
         $created = $adapter->create(['title' => ['fr' => 'À propos', 'en' => 'About']], []);
 

@@ -77,7 +77,6 @@ final class RemovedModulesCheck implements Check
         'Folklore\\Panneau\\BlockTypes',
         'Folklore\\Panneau\\EntitiesRepository',
         'Folklore\\Panneau\\PanneauServiceProvider',
-        'Folklore\\Panneau\\RepositoryAdapter',
         'Folklore\\Panneau\\SearchableEntitiesRepository',
         'Folklore\\Panneau\\Fields\\BlockLookups',
         'Folklore\\Panneau\\Fields\\Blocks',
