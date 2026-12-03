@@ -13,12 +13,12 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * PubSubHubbub is removed in 2.0 (docs/decisions/0012): `folklore:upgrade --check` reports
- * it as removed, so the package doesn't ship it. The package names neither an application's
- * namespace nor another project's.
+ * The modules and contracts that 2.0 removes (docs/decisions/0012): `folklore:upgrade --check`
+ * reports them as removed, so the package doesn't ship them. The package names neither an
+ * application's namespace nor another project's.
  */
 #[Group('core')]
-class RemovedPubSubHubbubTest extends TestCase
+class RemovedModulesTest extends TestCase
 {
     protected function modules(): array
     {
@@ -26,7 +26,7 @@ class RemovedPubSubHubbubTest extends TestCase
     }
 
     /**
-     * As a 1.x site that used the module: it is on, and its config is set.
+     * As a 1.x site that used the modules: they are on, and PubSubHubbub's config is set.
      *
      * @param  Application  $app
      */
@@ -34,7 +34,9 @@ class RemovedPubSubHubbubTest extends TestCase
     {
         parent::resolveApplicationConfiguration($app);
 
-        $app['config']->set('site.modules.pubsubhubbub', true);
+        foreach (RemovedModulesCheck::MODULES as $module) {
+            $app['config']->set('site.modules.'.$module, true);
+        }
         $app['config']->set('pubsubhubbub', ['hub' => 'https://pubsubhubbub.example.com']);
     }
 
@@ -55,7 +57,13 @@ class RemovedPubSubHubbubTest extends TestCase
     public function test_the_classes_reported_as_removed_dont_ship()
     {
         $src = dirname(__DIR__, 3).'/src/';
-        foreach (RemovedModulesCheck::REMOVED['PubSubHubbub'] as $class) {
+        $classes = array_merge(
+            RemovedModulesCheck::REMOVED['The site manager'],
+            RemovedModulesCheck::REMOVED['Organisations'],
+            RemovedModulesCheck::REMOVED['PubSubHubbub'],
+            RemovedModulesCheck::REMOVED['The `Contactable` and `LocationType` contracts'],
+        );
+        foreach ($classes as $class) {
             $path = $src.str_replace('\\', '/', rtrim($class, '\\'));
             if (str_ends_with($class, '\\')) {
                 $this->assertDirectoryDoesNotExist($path, $class);
@@ -65,16 +73,29 @@ class RemovedPubSubHubbubTest extends TestCase
         }
     }
 
-    public function test_the_module_is_not_a_module_of_the_package()
+    public function test_the_modules_are_not_modules_of_the_package()
     {
-        $this->assertContains('pubsubhubbub', RemovedModulesCheck::MODULES);
-        $this->assertArrayNotHasKey('pubsubhubbub', ServiceProvider::MODULES);
         $defaults = require dirname(__DIR__, 3).'/config/site.php';
-        $this->assertArrayNotHasKey('pubsubhubbub', $defaults['modules']);
+        $this->assertSame(['organisations', 'sites', 'pubsubhubbub'], RemovedModulesCheck::MODULES);
+        foreach (RemovedModulesCheck::MODULES as $module) {
+            $this->assertArrayNotHasKey($module, ServiceProvider::MODULES);
+            $this->assertArrayNotHasKey($module, $defaults['modules']);
+        }
     }
 
-    public function test_turning_the_module_on_registers_nothing()
+    public function test_the_migrations_of_organisations_dont_ship()
     {
+        $migrations = array_map('basename', glob(dirname(__DIR__, 3).'/src/migrations/*.php') ?: []);
+
+        $this->assertSame([], preg_grep('/organisation|_roles_table/', $migrations));
+        // The `role` column of users stays: the Panneau roles and `users:create` use it
+        $this->assertContains('2020_01_01_000000_add_role_to_users.php', $migrations);
+    }
+
+    public function test_turning_the_modules_on_registers_nothing()
+    {
+        $this->assertFalse($this->app->bound('Folklore\\Contracts\\Repositories\\Organisations'));
+        $this->assertFalse($this->app->bound('Folklore\\Contracts\\Site\\Factory'));
         $this->assertFalse($this->app->bound('services.pubsubhubbub.manager'));
         $this->assertFalse($this->app->bound('Folklore\\Contracts\\Services\\PubSubHubbub\\Factory'));
         $commands = array_keys(Artisan::all());

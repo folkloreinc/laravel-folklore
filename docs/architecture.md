@@ -49,8 +49,6 @@ Modules are turned on in `config/site.php`, which 1.x already uses (`site.medias
     'pages' => false,         // Pages and blocks repositories
     'auth' => false,          // `repository` auth provider, users repository, Fortify callbacks, `users:create`
     'panneau' => false,       // Panneau 5 plugin: the adapter of the repositories
-    'organisations' => false, // Organisations repository (to be removed in 2.0, #211)
-    'sites' => false,         // Site manager (to be removed in 2.0, #211)
     'http' => false,          // `routeForReactRouter`, `pixel` and `csv` responses, the page resolver of every paginator
     'assets' => false,        // `assets:view`, and LocalMiddleware in the local environment (deprecated)
     'customerio' => false,    // Customer.io client and mail transport, when `services.customerio` is set
@@ -350,7 +348,7 @@ class Pages extends \Folklore\Panneau\Resources\Pages
 
 ([decisions/0012](decisions/0012-other-modules.md)) Customer.io, Google (Places on Laravel's HTTP client), PubNub, the view composers and `routeForReactRouter`, the `csv` and `pixel` macros. `daemon:restart` stays in the core.
 
-- **Removed modules.** PubSubHubbub is removed ([#221](https://github.com/folkloreinc/laravel-folklore/issues/221)). The site manager (`sites`) and organisations (`organisations`) still ship, off by default, until they are removed before the release candidate ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211)). The `Contact`, `Person` and `Contactable` contracts are kept: the `customerio` module reads a customer's email and phone through `Contact` ([upgrade.md](upgrade.md)).
+- **Removed modules.** The site manager, organisations (with their migrations and the unused `roles` table's), PubSubHubbub, and the `Contactable` and Google Places' `LocationType` contracts, which nothing implements or reads, are removed ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211), [#221](https://github.com/folkloreinc/laravel-folklore/issues/221)); `folklore:upgrade --check` reports a site that uses them. The `Contact` and `Person` contracts are kept: the `customerio` module reads a customer's email and phone through `Contact`. The `role` column of users stays: the Panneau roles and `users:create` use it.
 - **The page resolver of paginators.** Decision 0012 removes the global override; it is not removed yet. The `http` module sets `OffsetPaginator::currentPageResolver()`, which is static on Laravel's `AbstractPaginator`: it replaces the resolver of every paginator, not only `OffsetPaginator`'s. It reads the page's parameter (`page` for Laravel's paginators, `offset` for `OffsetPaginator`) and resolves a missing, negative or invalid value to 0, where Laravel resolves it to 1. `LengthAwarePaginator` and `Paginator` still start at page 1, since they treat a page below 1 as 1, and `paginate()` with page 0 reads the first page too. With the `http` module off, Laravel's resolver stays. `tests/Feature/Http/PageResolverTest.php` describes the current behaviour.
 
 ## Compatibility and deprecations

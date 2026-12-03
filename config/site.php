@@ -169,12 +169,6 @@ return [
         // resources, on folklore/laravel-panneau
         'panneau' => false,
 
-        // Organisations repository (removed in 2.0)
-        'organisations' => false,
-
-        // Site manager (removed in 2.0)
-        'sites' => false,
-
         // `routeForReactRouter`, the `pixel` and `csv` responses, and the offset
         // page resolver of OffsetPaginator
         'http' => false,

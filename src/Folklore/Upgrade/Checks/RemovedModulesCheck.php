@@ -8,8 +8,9 @@ use Folklore\Upgrade\Site;
 
 /**
  * What 2.0 removes, which no active site used when it was decided (decisions/0012): the
- * site manager, organisations, PubSubHubbub, and Panneau 1.x's fields and resources. The
- * `Contact`, `Person` and `Contactable` contracts are kept: the `customerio` module reads a
+ * site manager, organisations, PubSubHubbub, the `Contactable` and Google Places'
+ * `LocationType` contracts, which nothing implements or reads, and Panneau 1.x's fields and
+ * resources. The `Contact` and `Person` contracts are kept: the `customerio` module reads a
  * customer's email and phone through `Contact`. The classes of 2.0's Panneau plugin, in the
  * same namespace as 1.x's, aren't removed: those named as 1.x's fields and resources are
  * Panneau 5's, which the 1.x admin can't use. Their `PageSlug::setRoutesResolver()`, which
@@ -53,6 +54,10 @@ class RemovedModulesCheck implements Check
             'Folklore\\Contracts\\Services\\PubSubHubbub\\',
             'Folklore\\Console\\PubSubHubbubSubscribe',
             'Folklore\\Console\\PubSubHubbubUnsubscribe',
+        ],
+        'The `Contactable` and `LocationType` contracts' => [
+            'Folklore\\Contracts\\Entities\\Contactable',
+            'Folklore\\Contracts\\Services\\Google\\Places\\LocationType',
         ],
         'Panneau 1.x\'s fields and resources' => [
             'Folklore\\Panneau\\',
@@ -129,9 +134,11 @@ class RemovedModulesCheck implements Check
             if (count($locations) > 0) {
                 yield Finding::breaking(
                     "{$what}: removed in 2.0.",
-                    $what === 'Panneau 1.x\'s fields and resources'
-                        ? 'Move the admin to Panneau 5 and the plugin of 2.0.'
-                        : 'Move the code into the application, or keep the site on 1.1.',
+                    match ($what) {
+                        'Panneau 1.x\'s fields and resources' => 'Move the admin to Panneau 5 and the plugin of 2.0.',
+                        'The `Contactable` and `LocationType` contracts' => 'Nothing in the package reads them: remove them from the site\'s classes, or declare the interface in the application.',
+                        default => 'Move the code into the application, or keep the site on 1.1.',
+                    },
                     $locations,
                 );
             }
