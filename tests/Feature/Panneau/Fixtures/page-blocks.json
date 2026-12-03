@@ -205,7 +205,8 @@
                 "id": "{block}",
                 "type": "section",
                 "section": {
-                    "id": "999"
+                    "id": "1",
+                    "label": "Rubrique"
                 }
             },
             {

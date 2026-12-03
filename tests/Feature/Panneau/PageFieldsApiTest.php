@@ -517,12 +517,9 @@ class PageFieldsApiTest extends PanneauTestCase
                 ]],
             ]],
         ]])->assertCreated()->json('data.id');
-        // Gone since: a media, and a related page
-        DB::table('pages')->where('id', $id)->update(['data' => str_replace(
-            ['"section":"'.$section.'"', '"logo":null'],
-            ['"section":"999"', '"logo":{"id":"gone"}'],
-            (string) DB::table('pages')->where('id', $id)->value('data'),
-        )]);
+        // Gone since: a media, and the related page of the first section
+        $data = str_replace('"logo":null', '"logo":{"id":"gone"}', (string) DB::table('pages')->where('id', $id)->value('data'));
+        DB::table('pages')->where('id', $id)->update(['data' => preg_replace('/"section":"'.$section.'"/', '"section":"999"', $data, 1)]);
 
         $normalize = function (mixed $blocks) use (&$normalize, $one, $two): mixed {
             if (is_string($blocks)) {
