@@ -4,7 +4,8 @@ namespace Folklore\Support\Concerns;
 
 use Closure;
 use Folklore\Contracts\Repositories\Medias;
-use Folklore\Support\Data;
+use Folklore\JsonData\PathPattern;
+use Illuminate\Support\Arr;
 
 trait SeedsData
 {
@@ -46,16 +47,19 @@ trait SeedsData
         return $items;
     }
 
+    /**
+     * Replaces the values at the paths of the data that the patterns match, as
+     * laravel-json-data matches them (`PathPattern::matching()`): `$replace` gets the
+     * value, its path and the data, and gives the new value.
+     */
     public function replaceDataAtPaths($data, $paths, $replace)
     {
-        return Data::reducePaths($paths, $data, function ($value, $path, $pathValue) use (
-            $replace
-        ) {
-            $newValue = $replace($pathValue, $path, $value);
-            data_set($value, $path, $newValue);
+        foreach (PathPattern::matching(Arr::wrap($paths), $data) as $path) {
+            $path = (string) $path;
+            data_set($data, $path, $replace(data_get($data, $path), $path, $data));
+        }
 
-            return $value;
-        });
+        return (array) $data;
     }
 
     protected function getMediaFromPath($path)
