@@ -11,6 +11,7 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 ### Breaking changes
 
 - The package requires `folklore/laravel-json-data` 1.0.0-alpha.12 or later (`^1.0.0-alpha.12`), whose `JsonDataCast::syncRelations()` returns a `SyncPlan` by relation. A site requires it too: run `composer require folklore/laravel-json-data:^1.0.0-alpha.12`, and read [its changelog](https://github.com/folkloreinc/laravel-json-data/blob/v1.x/CHANGELOG.md) for its own breaking changes: a model assigned at a path that declares no reference, or a reference under a key with a dot or a star, now throws `InvalidJsonData`, and a site's code that reads a sync plan as an array reads `$plan->ids`, `$plan->changed` and `$plan->sync`.
+- The `panneau` module needs `folklore/laravel-panneau` 5.0.0-alpha.37 or later: `composer.json` conflicts with the pre-releases below it, and CI runs the tests on it. Panneau's alpha.37 adds the `beforeOrEqual()` and `afterOrEqual()` date rules, and checks a partial update against the stored value of the field a rule names; nothing else changes for a site. Run `composer require folklore/laravel-panneau:^5.0.0-alpha.37`.
 
 ### Changed
 
