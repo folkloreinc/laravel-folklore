@@ -639,7 +639,10 @@ abstract class Entities implements EntitiesContract, QueriesEntities
 
         $jsonAttributeName = $this->getJsonAttributeName();
         $jsonAttributeExclude = $this->getJsonAttributeExclude() ?? [];
-        $currentAttributeValue = JsonDataCast::getValueWithUnresolvedReferences($model, $jsonAttributeName);
+        if (! $model instanceof Model || ! is_string($jsonAttributeName)) {
+            throw new InvalidArgumentException('The 1.x fill of a JSON attribute needs an Eloquent model and the name of the attribute.');
+        }
+        $currentAttributeValue = JsonData::withUnresolvedReferences($model, $jsonAttributeName);
         $fillable = $model->getFillable();
         $newAttributeValue = collect(
             $jsonAttributeFillable === '*'
@@ -1001,7 +1004,7 @@ abstract class Entities implements EntitiesContract, QueriesEntities
 
                 continue;
             }
-            $current = JsonDataCast::getValueWithUnresolvedReferences($model, $attribute);
+            $current = JsonData::withUnresolvedReferences($model, $attribute);
             $merged = array_replace(is_array($current) ? $current : [], $update);
             $model->setAttribute($attribute, count($merged) > 0 ? $merged : null);
         }

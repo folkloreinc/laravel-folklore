@@ -5,7 +5,6 @@ namespace Folklore\Tests;
 use Folklore\Eloquent\JsonData;
 use Folklore\Eloquent\MediaReferences;
 use Folklore\Image\ImageServiceProvider;
-use Folklore\JsonData\Console\JsonReferencesRewriteCommand;
 use Folklore\Mediatheque\Console\InstallCommand;
 use Folklore\Mediatheque\Contracts\Models\Media;
 use Folklore\ServiceProvider;
@@ -47,13 +46,12 @@ class TestCase extends BaseTestCase
     }
 
     /**
-     * The registry of keys and the models discovered by the commands of laravel-json-data
-     * are static: a new application maps its keys and adds its models again.
+     * Forget the keys, the hooks and the models discovered by the commands of
+     * laravel-json-data: a new application maps its keys and adds its models again.
      */
     protected function refreshApplication()
     {
         JsonData::flush();
-        JsonReferencesRewriteCommand::flushDiscoverers();
 
         parent::refreshApplication();
     }

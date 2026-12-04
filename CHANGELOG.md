@@ -8,6 +8,14 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The package requires `folklore/laravel-json-data` 1.0.0-alpha.12 or later (`^1.0.0-alpha.12`), whose `JsonDataCast::syncRelations()` returns a `SyncPlan` by relation. A site requires it too: run `composer require folklore/laravel-json-data:^1.0.0-alpha.12`, and read [its changelog](https://github.com/folkloreinc/laravel-json-data/blob/v1.x/CHANGELOG.md) for its own breaking changes: a model assigned at a path that declares no reference, or a reference under a key with a dot or a star, now throws `InvalidJsonData`, and a site's code that reads a sync plan as an array reads `$plan->ids`, `$plan->changed` and `$plan->sync`.
+
+### Changed
+
+- The package uses the public API of `laravel-json-data` 1.0.0-alpha.12 instead of members it made `@internal`: `JsonData::withUnresolvedReferences()` for partial updates of JSON attributes in the repositories, and `PathPattern::matching()` in `folklore:upgrade --check`'s stored references check. `folklore:upgrade` reads the sync plans of alpha.12 as objects.
+
 ### Deprecated
 
 - `Support\Data` is deprecated, and removed in 3.0: it is a 1.x copy of the path matcher of `folklore/laravel-json-data`, without the conditions of its path patterns, and its `dot()` renumbers integer keys ([#220](https://github.com/folkloreinc/laravel-folklore/issues/220)). `SeedsData::replaceDataAtPaths()` stays. Media references in JSON data (`MediaReferences`, `MediaUsagesSync`, `Json::media()`) stay in the medias module ([decision 0028](docs/decisions/0028-media-references-stay-in-the-medias-module.md)).

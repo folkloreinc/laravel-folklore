@@ -4,9 +4,9 @@ namespace Folklore\Tests\Feature\Pages;
 
 use Folklore\Eloquent\MediaUsagesSync;
 use Folklore\Entities\Block;
+use Folklore\JsonData\PathPattern;
 use Folklore\JsonData\Schema\Compiler;
 use Folklore\JsonData\Schema\Json;
-use Folklore\JsonData\Support\Paths;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Tests\Feature\Eloquent\JsonDataTestCase;
@@ -67,7 +67,7 @@ class BlockRegistryTest extends JsonDataTestCase
         $patterns = collect(Compiler::compile((new Page)->jsonDataSchema('data'))['references'])->pluck('path')->all();
         $this->assertSame(
             ['blocks.0.image', 'blocks.1.blocks.0.image', 'image', 'parent'],
-            collect(Paths::matching($patterns, $data))->map(fn (int|string $path): string => (string) $path)->sort()->values()->all(),
+            collect(PathPattern::matching($patterns, $data))->map(fn (int|string $path): string => (string) $path)->sort()->values()->all(),
         );
     }
 

@@ -3109,12 +3109,6 @@ parameters:
 			path: src/Folklore/Repositories/Entities.php
 
 		-
-			message: '#^Cannot call method getFillable\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Folklore/Repositories/Entities.php
-
-		-
 			message: '#^Cannot call method map\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -3637,12 +3631,6 @@ parameters:
 			path: src/Folklore/Repositories/Entities.php
 
 		-
-			message: '#^Parameter \#1 \$model of static method Folklore\\JsonData\\JsonDataCast\:\:getValueWithUnresolvedReferences\(\) expects Illuminate\\Database\\Eloquent\\Model, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Folklore/Repositories/Entities.php
-
-		-
 			message: '#^Parameter \#1 \$string of function strtolower expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 2
@@ -3685,12 +3673,6 @@ parameters:
 			path: src/Folklore/Repositories/Entities.php
 
 		-
-			message: '#^Parameter \#2 \$key of static method Folklore\\JsonData\\JsonDataCast\:\:getValueWithUnresolvedReferences\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Folklore/Repositories/Entities.php
-
-		-
 			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 2
@@ -3699,7 +3681,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \.\.\.\$arrays of function array_diff expects array, mixed given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: src/Folklore/Repositories/Entities.php
 
 		-
