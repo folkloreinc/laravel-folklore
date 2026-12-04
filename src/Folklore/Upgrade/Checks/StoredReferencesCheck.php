@@ -5,7 +5,7 @@ namespace Folklore\Upgrade\Checks;
 use Folklore\Eloquent\JsonDataCast as LegacyJsonDataCast;
 use Folklore\JsonData\JsonData;
 use Folklore\JsonData\JsonDataCast;
-use Folklore\JsonData\Support\Paths;
+use Folklore\JsonData\PathPattern;
 use Folklore\Upgrade\Finding;
 use Folklore\Upgrade\Site;
 use Folklore\Upgrade\Upgrade;
@@ -541,7 +541,7 @@ final class StoredReferencesCheck implements Check
             $declares = count($patterns) > 0;
             // The concrete paths of the value that the patterns match, as laravel-json-data
             // matches them: the form of the patterns is its own
-            $declaredPaths = array_fill_keys(array_map(strval(...), Paths::matching($patterns, $value)), true);
+            $declaredPaths = array_fill_keys(array_map(strval(...), PathPattern::matching($patterns, $value)), true);
         }
         $this->collect($value, '', '', $declaredPaths, $declared, $undeclared);
 

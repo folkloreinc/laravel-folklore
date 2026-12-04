@@ -563,7 +563,7 @@ final class Upgrade
     protected static function relationsChange(Model $record): bool
     {
         foreach (JsonDataCast::syncRelations($record, null, true) ?? [] as $plan) {
-            if (($plan['changed'] ?? false) === true) {
+            if ($plan->changed === true) {
                 return true;
             }
         }
@@ -827,12 +827,11 @@ final class Upgrade
             foreach ($chunk as $model) {
                 $plan = JsonDataCast::syncRelations($model, null, true)['medias'] ?? null;
                 // A relation with its own `sync` callback isn't synced under the handle
-                $sync = $plan['relation']['sync'] ?? true;
-                if (is_null($plan) || $sync !== true || ! method_exists($model, 'medias')) {
+                if (is_null($plan) || ! $plan->sync || ! method_exists($model, 'medias')) {
                     continue;
                 }
                 $ids = [];
-                foreach ($plan['ids'] as $id) {
+                foreach ($plan->ids as $id) {
                     if (is_int($id) || (is_string($id) && ctype_digit($id))) {
                         $ids[] = (int) $id;
                     }
