@@ -8,7 +8,7 @@ Version 2 is in development on the `v2.x` branch, released as alphas (see the [C
 |---|---|
 | [current-state.md](current-state.md) | Audit of 1.1: dependencies, public API, `JsonDataCast`, known limits |
 | [architecture.md](architecture.md) | Design of 2.0: core, modules, entities, repositories, query context, compatibility |
-| [public-api.md](public-api.md) | Proposal: which classes and methods are public API at 2.0.0, which are `@internal`, and what of the dropped modules is left to remove ([#211](https://github.com/folkloreinc/laravel-folklore/issues/211)) |
+| [public-api.md](public-api.md) | The decisions behind the public API of 2.0: which classes and methods are public, which are `@internal`, and the dropped modules removed (implemented in 2.0.0-alpha.20, [#211](https://github.com/folkloreinc/laravel-folklore/issues/211)) |
 | [json-data.md](json-data.md) | What this package adds to `folklore/laravel-json-data`: the 1.x API, `MediaReferences`, the repositories' JSON columns. The JSON data itself is specified in [laravel-json-data's docs](https://github.com/folkloreinc/laravel-json-data/blob/v1.x/docs/json-data.md) ([decisions/0021](decisions/0021-json-data-package.md)) |
 | [decisions/](decisions/) | One file per decision |
 | [roadmap.md](roadmap.md) | The plan of 2.0: slices, what each release shipped, open questions |
