@@ -6,6 +6,11 @@ use Closure;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
 
+/**
+ * @deprecated A 1.x copy of the path matcher of `folklore/laravel-json-data`, without the
+ * conditions of its path patterns, and whose `dot()` renumbers integer keys. Removed in 3.0:
+ * match paths with `laravel-json-data` (decisions/0028).
+ */
 class Data
 {
     public static function reducePaths($paths, $data, Closure $reducer): array

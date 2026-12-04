@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Deprecated
+
+- `Support\Data` is deprecated, and removed in 3.0: it is a 1.x copy of the path matcher of `folklore/laravel-json-data`, without the conditions of its path patterns, and its `dot()` renumbers integer keys ([#220](https://github.com/folkloreinc/laravel-folklore/issues/220)). `SeedsData::replaceDataAtPaths()` stays. Media references in JSON data (`MediaReferences`, `MediaUsagesSync`, `Json::media()`) stay in the medias module ([decision 0028](docs/decisions/0028-media-references-stay-in-the-medias-module.md)).
+
 ## [2.0.0-alpha.20] - 2026-12-02
 
 The public API of 2.0 marked, with the classes outside it made `final`; the `organisations`, `sites` and `pubsubhubbub` modules removed; `Blocks` built on the single traversal of nested fields of `folklore/laravel-panneau` 5.0.0-alpha.36, which serializes the relations, media and links inside blocks as references; the pages repository filling a page from its model's schema; downloads of medias from a URL limited to allowed hosts; `folklore:upgrade --data-only`, and fixes to `folklore:upgrade`. The `panneau` module needs `folklore/laravel-panneau` 5.0.0-alpha.36 or later: run `composer require folklore/laravel-panneau:^5.0.0-alpha.36`. Breaking changes since alpha.19 are listed first.
