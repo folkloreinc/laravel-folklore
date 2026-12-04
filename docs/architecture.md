@@ -77,7 +77,7 @@ Modules are turned on in `config/site.php`, which 1.x already uses (`site.medias
   | `medias` | `folklore/laravel-mediatheque` 2, `folklore/laravel-image` 2 |
   | `pages` | `folklore/laravel-mediatheque` 2 (its models use `HasMedias`), `cviebrock/eloquent-sluggable` |
   | `auth` | `laravel/fortify` |
-  | `panneau` | `folklore/laravel-panneau` 5 (5.0.0-alpha.36 or later) |
+  | `panneau` | `folklore/laravel-panneau` 5 (5.0.0-alpha.37 or later) |
   | `pubnub` | `pubnub/pubnub` |
 
   Google Places still needs `google/apiclient` when it is used, until it moves to Laravel's HTTP client.
@@ -435,7 +435,7 @@ The module namespaces are named with the contracts. 1.x classes that move into a
 | `cviebrock/eloquent-sluggable` | Suggested (pages module) | Same |
 | `folklore/laravel-locale ^8.1` | Suggested (localized routes, view composers) | Same |
 | `laravel/fortify` | Suggested (auth module) | Same |
-| `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.36`, whose single traversal of nested fields `Blocks` is built on, and whose `ItemSerializer` turns the relations, media and links inside blocks into references. Its pre-releases below 5.0.0-alpha.36 conflict, and CI runs the tests on 5.0.0-alpha.36; 1.x doesn't conflict, though the Panneau 1.x fields are removed |
+| `folklore/laravel-panneau` | `^5.0`, suggested (panneau module) | Suggested: `^5.0.0-alpha.37`. 5.0.0-alpha.36 brought the single traversal of nested fields that `Blocks` is built on, and an `ItemSerializer` that turns the relations, media and links inside blocks into references. Its pre-releases below 5.0.0-alpha.37 conflict, and CI runs the tests on 5.0.0-alpha.37; 1.x doesn't conflict, though the Panneau 1.x fields are removed |
 | `guzzlehttp/guzzle`, `parsecsv/php-parsecsv`, `pubnub/pubnub` | Suggested (services) | Same |
 | `google/apiclient` | Removed | Suggested, for Places until it moves to Laravel's HTTP client |
 | `laravel/scout` | Suggested (`$searchesWithScout`) | Suggested, `^11.11` |
