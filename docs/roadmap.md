@@ -143,7 +143,7 @@ The auth and other modules are placed in the beta because the site that upgrades
 
 ## Open questions
 
-- Whether `MediaReferences` later moves to the mediatheque, as an integration it ships, so that a project gets media references without this package's medias module ([decisions/0021](decisions/0021-json-data-package.md)).
+- Settled: `MediaReferences` stays in this package's medias module, and doesn't move to the mediatheque ([decisions/0028](decisions/0028-media-references-stay-in-the-medias-module.md)).
 
 ## Pilots' adoption
 

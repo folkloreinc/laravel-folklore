@@ -10,7 +10,7 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ### Deprecated
 
-- `Support\Data` is deprecated, and removed in 3.0: it is a 1.x copy of the path matcher of `folklore/laravel-json-data`, without the conditions of its path patterns, and its `dot()` renumbers integer keys ([#220](https://github.com/folkloreinc/laravel-folklore/issues/220)). `SeedsData::replaceDataAtPaths()` stays. [Decision 0028](docs/decisions/0028-media-references-in-the-mediatheque.md), proposed, moves media references in JSON data (`MediaReferences`, `MediaUsagesSync`, `Json::media()`) to `laravel-mediatheque`, with aliases here; nothing moves yet.
+- `Support\Data` is deprecated, and removed in 3.0: it is a 1.x copy of the path matcher of `folklore/laravel-json-data`, without the conditions of its path patterns, and its `dot()` renumbers integer keys ([#220](https://github.com/folkloreinc/laravel-folklore/issues/220)). `SeedsData::replaceDataAtPaths()` stays. Media references in JSON data (`MediaReferences`, `MediaUsagesSync`, `Json::media()`) stay in the medias module ([decision 0028](docs/decisions/0028-media-references-stay-in-the-medias-module.md)).
 
 ## [2.0.0-alpha.20] - 2026-12-02
 

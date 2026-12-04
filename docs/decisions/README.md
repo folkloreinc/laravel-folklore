@@ -13,7 +13,7 @@ Decisions 0002 to 0004 and 0009 to 0012 come from the plan of 2.0 ([#56](https:/
 | [0005](0005-json-reference-keys.md) | JSON reference keys in a global registry | Accepted |
 | [0006](0006-reference-handlers.md) | Reference handlers per key | Accepted |
 | [0007](0007-batch-resolution-and-listing.md) | Batch resolution, memoization and reference listing | Accepted |
-| [0008](0008-media-references.md) | Media references in the medias module | Accepted, amended by 0024 (the URLs of image sizes) and 0028 (where the handler lives, proposed) |
+| [0008](0008-media-references.md) | Media references in the medias module | Accepted, amended by 0024 (the URLs of image sizes) confirmed by 0028 (the handler stays in the medias module) |
 | [0009](0009-pages-and-blocks.md) | Pages store their blocks in their JSON, with a type registry | Accepted |
 | [0010](0010-users-and-auth.md) | Users and auth are an explicit opt-in module | Accepted |
 | [0011](0011-panneau-plugin.md) | A Panneau 5 plugin, as an opt-in module | Replaced by 0018 |
@@ -33,7 +33,7 @@ Decisions 0002 to 0004 and 0009 to 0012 come from the plan of 2.0 ([#56](https:/
 | [0025](0025-standard-resources.md) | Standard resources of the Panneau plugin, which sites extend | Accepted |
 | [0026](0026-blocks-in-other-models.md) | Blocks in the JSON of models other than pages | Proposed |
 | [0027](0027-duplicating-entities.md) | Duplicating entities, a capability of their repositories | Proposed |
-| [0028](0028-media-references-in-the-mediatheque.md) | Media references in JSON data live in laravel-mediatheque | Proposed |
+| [0028](0028-media-references-stay-in-the-medias-module.md) | Media references in JSON data stay in the medias module | Accepted |
 
 Template:
 
