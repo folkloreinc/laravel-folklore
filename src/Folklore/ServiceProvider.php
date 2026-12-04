@@ -301,7 +301,9 @@ final class ServiceProvider extends BaseServiceProvider
             'media' => JsonReference::to($media)->by('uid')->using(MediaReferences::class),
             'medias' => JsonReference::to($media)->using(MediaReferences::class),
         ];
-        if ($config->get('site.medias.reference_key', 'media') === 'medias') {
+        // The key written first: the registry writes a model's references with it
+        $writeKey = $config->get('site.medias.reference_key', 'media') === 'medias' ? 'medias' : 'media';
+        if ($writeKey === 'medias') {
             $keys = array_reverse($keys, true);
         }
         if ($config->get('site.medias.references.other_key', true) === false) {
@@ -311,7 +313,6 @@ final class ServiceProvider extends BaseServiceProvider
 
         // Json::media(): a reference of the key written, synced to the media of HasMedias.
         // Json::media(transform: true) keeps the edits of the image for this use beside it.
-        $writeKey = array_key_first($keys);
         Json::macro('media', function (bool $transform = false) use ($writeKey): ReferenceType {
             $media = Json::reference($writeKey)->relation('medias');
 
