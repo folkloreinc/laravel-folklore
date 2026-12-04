@@ -4,8 +4,8 @@ namespace Folklore\Tests\Feature\Pages;
 
 use Folklore\Eloquent\MediaUsagesSync;
 use Folklore\Entities\Block;
+use Folklore\JsonData\JsonData;
 use Folklore\JsonData\PathPattern;
-use Folklore\JsonData\Schema\Compiler;
 use Folklore\JsonData\Schema\Json;
 use Folklore\Models\Page;
 use Folklore\Pages\BlockRegistry;
@@ -52,19 +52,24 @@ class BlockRegistryTest extends JsonDataTestCase
         $this->assertSame(['text'], array_keys($this->registry()->union(2)->getVariants()));
 
         // The references are declared down to the blocks of the deepest level, and not in a
-        // stack there: matched against data, whatever the form of the compiled paths
+        // stack there, and a block's references only for its own type: a stack has no image.
+        // Matched against data, with the conditions of the declared paths
         $data = [
             'image' => 'media://cover',
             'parent' => 'page://1',
             'blocks' => [
                 ['type' => 'text', 'image' => 'media://one'],
-                ['type' => 'stack', 'blocks' => [
+                ['type' => 'stack', 'image' => 'media://stray', 'blocks' => [
                     ['type' => 'text', 'image' => 'media://two'],
                     ['type' => 'stack', 'blocks' => [['type' => 'text', 'image' => 'media://three']]],
                 ]],
             ],
         ];
-        $patterns = collect(Compiler::compile((new Page)->jsonDataSchema('data'))['references'])->pluck('path')->all();
+        $patterns = collect(JsonData::referencePaths(new Page, 'data', $data))->pluck('patterns')->flatten(1)->all();
+        $this->assertContains(
+            ['path' => 'blocks.*.image', 'when' => [['at' => 'blocks.*', 'key' => 'type', 'in' => ['text']]]],
+            $patterns,
+        );
         $this->assertSame(
             ['blocks.0.image', 'blocks.1.blocks.0.image', 'image', 'parent'],
             collect(PathPattern::matching($patterns, $data))->map(fn (int|string $path): string => (string) $path)->sort()->values()->all(),

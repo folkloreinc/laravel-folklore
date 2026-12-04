@@ -536,11 +536,12 @@ final class StoredReferencesCheck implements Check
         if ($cast) {
             $patterns = [];
             foreach (JsonData::referencePaths($model, $attribute, $value) as $entry) {
-                array_push($patterns, ...$entry['paths']);
+                array_push($patterns, ...$entry['patterns']);
             }
             $declares = count($patterns) > 0;
-            // The concrete paths of the value that the patterns match, as laravel-json-data
-            // matches them: the form of the patterns is its own
+            // The concrete paths of the value that the patterns match, with their conditions
+            // (a union's variant, `blocks.*.image` when `blocks.*` is of `type` `text`), as
+            // laravel-json-data matches them
             $declaredPaths = array_fill_keys(array_map(strval(...), PathPattern::matching($patterns, $value)), true);
         }
         $this->collect($value, '', '', $declaredPaths, $declared, $undeclared);

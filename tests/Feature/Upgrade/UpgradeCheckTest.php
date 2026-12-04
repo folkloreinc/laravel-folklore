@@ -805,6 +805,40 @@ class UpgradeCheckTest extends TestCase
         );
     }
 
+    public function test_a_reference_of_a_variant_is_declared_for_the_objects_of_that_variant_only()
+    {
+        // #246: `blocks.*.image` applies when `blocks.*` is of a type that has an image; a
+        // stack has none, so a string at its `image` isn't a declared reference
+        config()->set('site.blocks.types', ['text' => TextBlock::class, 'stack' => StackBlock::class]);
+        config()->set('site.blocks.depth', 2);
+        config()->set('site.medias.reference_key', 'media');
+        $this->migrateMediatheque();
+        $media = new Media;
+        $media->forceFill(['type' => 'image', 'name' => 'One', 'status' => 'ready', 'visibility' => 'public'])->save();
+        $reference = 'media://'.$media->uid;
+        Schema::create('upgrade_blocks_articles', function (Blueprint $table) {
+            $table->id();
+            $table->json('data')->nullable();
+        });
+        DB::table('upgrade_blocks_articles')->insert(['data' => json_encode([
+            'blocks' => [
+                ['id' => 'one', 'type' => 'text', 'body' => 'First', 'image' => $reference],
+                ['id' => 'two', 'type' => 'stack', 'image' => $reference, 'blocks' => []],
+            ],
+        ])]);
+
+        $findings = $this->check(new StoredReferencesCheck, [BlocksArticle::class]);
+
+        $this->assertSame(
+            ['data.blocks.*.image → media:// (1)'],
+            $this->finding($findings, BlocksArticle::class.'::data` is cast with `JsonDataCast` and holds references')->locations,
+        );
+        $this->assertSame(
+            ['data.blocks.*.image → media:// (1)'],
+            $this->finding($findings, BlocksArticle::class.'::data` holds strings that look like references at paths it doesn\'t declare')->locations,
+        );
+    }
+
     public function test_stored_references_are_read_by_key_in_chunks_up_to_the_limit()
     {
         $this->legacyArticles([]);
