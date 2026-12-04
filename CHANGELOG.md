@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.21] - 2026-12-04
+
+On `folklore/laravel-json-data` 1.0.0-alpha.12, whose sync plans are objects, and through its public API instead of the members it made `@internal`; the `panneau` module on `folklore/laravel-panneau` 5.0.0-alpha.37; `Support\Data` deprecated, and media references in JSON data kept in the medias module (decision 0028). Run `composer require folklore/laravel-json-data:^1.0.0-alpha.12`, and `composer require folklore/laravel-panneau:^5.0.0-alpha.37` with the `panneau` module. Breaking changes since alpha.20 are listed first.
+
 ### Breaking changes
 
 - The package requires `folklore/laravel-json-data` 1.0.0-alpha.12 or later (`^1.0.0-alpha.12`), whose `JsonDataCast::syncRelations()` returns a `SyncPlan` by relation. A site requires it too: run `composer require folklore/laravel-json-data:^1.0.0-alpha.12`, and read [its changelog](https://github.com/folkloreinc/laravel-json-data/blob/v1.x/CHANGELOG.md) for its own breaking changes: a model assigned at a path that declares no reference, or a reference under a key with a dot or a star, now throws `InvalidJsonData`, and a site's code that reads a sync plan as an array reads `$plan->ids`, `$plan->changed` and `$plan->sync`.
@@ -443,7 +447,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.20...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.21...v2.x
+[2.0.0-alpha.21]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.21
 [2.0.0-alpha.20]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.20
 [2.0.0-alpha.19]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.19
 [2.0.0-alpha.18]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.18
