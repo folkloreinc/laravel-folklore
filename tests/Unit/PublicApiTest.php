@@ -51,7 +51,7 @@ class PublicApiTest extends TestCase
         'Folklore\\ServiceProvider',
         'Folklore\\Support\\RepositoriesServiceProvider',
         'Folklore\\Support\\OffsetPaginator',
-        'Folklore\\Support\\Data',
+        'Folklore\\Support\\Data', // deprecated, removed in 3.0
         'Folklore\\Support\\ShortUuid',
         'Folklore\\Support\\Concerns\\HasTypedEntity',
         'Folklore\\Support\\Concerns\\RegistersBindings',

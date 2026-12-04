@@ -66,7 +66,7 @@ Already carrying `@internal` (3): `Panneau/Fields/BlockLookups.php`, `Panneau/Fi
 | `Support/helpers.php` | PUBLIC | n/a (file) | `to_entity()`, `to_id()` (architecture.md:85, decisions/0003). Its `array_is_list()` polyfill is dead on PHP 8.3 (current-state.md:169). |
 | `Support/RepositoriesServiceProvider.php` | PUBLIC | no (sites extend it) | 1.x base class: a site's provider extends it and fills `$repositories` (architecture.md:117). |
 | `Support/OffsetPaginator.php` | PUBLIC | no (1.x) | Returned by `get()` with `offset_paginator`; listed by decisions/0012 ("Changed") and ModuleUsage (`http`). |
-| `Support/Data.php` | PUBLIC | no (1.x) | 1.x static helpers (`reducePaths()`, `setPaths()`…), used by `SeedsData`; kept with the Support concerns (decisions/0012). |
+| `Support/Data.php` | DEPRECATED-1.x | no (1.x) | 1.x static helpers (`reducePaths()`, `setPaths()`…), used by `SeedsData`: `@deprecated`, removed in 3.0, a copy of laravel-json-data's path matcher (decisions/0028, #220). |
 | `Support/Csv.php` | INTERNAL | no (1.x; yes in 3.0) | Guiding rule: no doc or stub names it, and no site uses it. The `csv` response macro is the API. |
 | `Support/ShortUuid.php` | PUBLIC | already final | 1.x helper with no caller in src (tests only); kept with Support (decisions/0012). |
 | `Support/Concerns/HasTypedEntity.php` | PUBLIC | n/a (trait) | Used on site models (`$entitiesByType`); architecture.md:85, decisions/0003. |
