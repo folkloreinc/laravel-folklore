@@ -57,6 +57,18 @@ class UsersRoleTest extends TestCase
         $this->assertSame('admin', $this->users->update($user->id(), ['name' => 'Janet'])?->role());
     }
 
+    public function test_an_empty_role_is_the_role_of_a_user_without_one()
+    {
+        $user = $this->users->create(['name' => 'Jane', 'email' => 'jane@example.com', 'password' => 'secret', 'role' => 'editor']);
+
+        $this->assertSame(UserModel::NO_ROLE, $this->users->update($user->id(), ['role' => null])?->role());
+        $this->assertSame('editor', $this->users->update($user->id(), ['role' => 'editor'])?->role());
+        $this->assertSame(UserModel::NO_ROLE, $this->users->update($user->id(), ['role' => ''])?->role());
+
+        $other = $this->users->create(['name' => 'John', 'email' => 'john@example.com', 'password' => 'secret', 'role' => null]);
+        $this->assertSame(UserModel::NO_ROLE, UserModel::findOrFail($other->id())->role);
+    }
+
     public function test_the_repository_sets_the_role_when_discarded_attributes_throw()
     {
         Model::preventSilentlyDiscardingAttributes();

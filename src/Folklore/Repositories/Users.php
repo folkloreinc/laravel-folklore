@@ -59,9 +59,11 @@ class Users extends Entities implements UsersContract
     protected function fillModel($model, $data)
     {
         // The role is not mass assignable on the model, so that it can't be
-        // set from unvalidated input; the repository still accepts it.
+        // set from unvalidated input; the repository still accepts it. An empty role, as a
+        // form sends an emptied field, is the role of a user without one: the column refuses null.
         if ($model instanceof UserModel && array_key_exists('role', $data)) {
-            $model->forceFill(['role' => $data['role']]);
+            $role = $data['role'];
+            $model->forceFill(['role' => $role === null || $role === '' ? UserModel::NO_ROLE : $role]);
             $data = Arr::except($data, ['role']);
         }
 

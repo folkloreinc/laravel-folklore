@@ -14,6 +14,12 @@ class User extends Authenticatable implements ToEntity
     use Notifiable, TwoFactorAuthenticatable;
 
     /**
+     * The role of a user without one: the default of the `role` column of the package's
+     * migration, which is not nullable.
+     */
+    public const NO_ROLE = 'guest';
+
+    /**
      * The attributes that are mass assignable. The role is not: the users
      * repository sets it explicitly.
      *

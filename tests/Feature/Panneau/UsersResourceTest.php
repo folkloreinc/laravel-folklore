@@ -79,6 +79,20 @@ class UsersResourceTest extends StandardResourcesTestCase
             ->assertUnprocessable();
     }
 
+    public function test_emptying_the_role_leaves_the_user_without_one()
+    {
+        $user = $this->app->make(Users::class)->create(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret', 'role' => 'editor']);
+
+        $this->patchJson(self::PATH.'/'.$user->id(), ['role' => null])->assertOk();
+
+        $this->assertSame('guest', DB::table('users')->where('email', 'ada@example.com')->value('role'));
+
+        // Created without a role, as the form sends it
+        $this->postJson(self::PATH, ['name' => 'Grace', 'email' => 'grace@example.com', 'password' => 'a long secret', 'role' => null])
+            ->assertCreated();
+        $this->assertSame('guest', DB::table('users')->where('email', 'grace@example.com')->value('role'));
+    }
+
     public function test_the_list_sorts_by_name_and_email()
     {
         $users = $this->app->make(Users::class);
