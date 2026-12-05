@@ -459,7 +459,7 @@ The module namespaces are named with the contracts. 1.x classes that move into a
 
 ## Dependencies
 
-| Package | 2.0.0 | Alphas (latest: 2.0.0-alpha.21) |
+| Package | 2.0.0 | Alphas (latest: 2.0.0-alpha.22) |
 |---|---|---|
 | `illuminate/console`, `contracts`, `database`, `pagination`, `support` `^12.69\|^13.30` | Required | Required |
 | `folklore/laravel-json-data` ([decisions/0021](decisions/0021-json-data-package.md)) | `^1.0`, required | `^1.0.0-alpha.12` (its `SyncPlan` and `PathPattern`), required since 2.0.0-alpha.4. A site requires it too (`^1.0@alpha`) until it has a stable release |

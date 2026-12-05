@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.22] - 2026-12-05
+
+The users of the `repository` provider in a Panneau admin: with `folklore/laravel-panneau` 5.0.0-alpha.40, the `panneau` module gives Panneau a `UserStore` and Fortify actions for them, so `panneau:user`, the password reset, the account page and the invitations work without a class of the site. Run `composer require folklore/laravel-panneau:^5.0.0-alpha.40` to use them; the module still works from 5.0.0-alpha.37. No breaking change since alpha.21.
+
 ### Added
 
 - The users of the `repository` provider in Panneau's `panneau` auth mode, with `folklore/laravel-panneau` 5.0.0-alpha.40 or later: the panneau module gives Panneau a `UserStore` (`Panneau\Auth\UserStore`) and the Fortify actions that save through the users repository (`Panneau\Auth\CreateNewUser`, `ResetUserPassword`, `UpdateUserProfileInformation`, `UpdateUserPassword`), with the rules of Panneau's defaults. When the guard of `panneau.auth.guard` uses the `repository` driver, it sets them in `panneau.auth` for the keys a site left to Panneau's defaults, so the login, the password reset, the account page, the invitations and `php artisan panneau:user` work without code of the site. A site's own classes win. With an earlier laravel-panneau, nothing changes ([#265](https://github.com/folkloreinc/laravel-folklore/issues/265)).
@@ -460,7 +464,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.21...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.22...v2.x
+[2.0.0-alpha.22]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.22
 [2.0.0-alpha.21]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.21
 [2.0.0-alpha.20]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.20
 [2.0.0-alpha.19]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.19
