@@ -4,6 +4,7 @@ namespace Folklore\Panneau;
 
 use Folklore\Contracts\Repositories\QueriesEntities;
 use Folklore\Contracts\Repositories\SearchesEntities;
+use Folklore\Panneau\Auth\AuthDefaults;
 use Illuminate\Support\ServiceProvider;
 use Panneau\Repositories\RepositoryAdapters;
 
@@ -32,5 +33,11 @@ final class PanneauServiceProvider extends ServiceProvider
     {
         // The labels of the standard resources, block types and roles: `folklore::panneau.*`
         $this->loadTranslationsFrom(__DIR__.'/../../lang', 'folklore');
+
+        // The users of the `repository` provider in the admin (`panneau.auth`), once every
+        // provider has booted, so that the guard of a site's own provider is read
+        $this->app->booted(function (): void {
+            $this->app->make(AuthDefaults::class)->apply();
+        });
     }
 }

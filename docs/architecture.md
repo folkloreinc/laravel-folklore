@@ -351,6 +351,38 @@ class Pages extends \Folklore\Panneau\Resources\Pages
 - **Labels** in French and English, `folklore::panneau.*`, loaded by the panneau module.
 - **`folklore:install`** writes the site's classes from the stubs of `src/stubs/install` (published with `vendor:publish --tag=folklore-stubs`, and read from `stubs/folklore/install` first): the resources, the contracts, entities, models and repositories of pages and users, and the standard block types. It wires them in `config/site.php` (the modules, `pages.model`, `blocks.types`, or the deprecated `pages.blocks` where the site declares its types, and `site.repositories`, which the package binds after `app.repositories`) and in `App\Providers\PanneauServiceProvider` (`Panneau::resources()`, the policies under the roles module), created if missing and added to `bootstrap/providers.php`. It skips the files that exist and the values the site set, and reports the site's classes that don't extend the package's (`--only`, `--dry-run`, `--force`).
 
+### Users of the admin
+
+([#265](https://github.com/folkloreinc/laravel-folklore/issues/265), laravel-panneau [decision 0041](https://github.com/folkloreinc/laravel-panneau/blob/v5.x/docs/decisions/0041-users-that-are-not-eloquent-models.md)) Panneau's `panneau` auth mode logs in, resets passwords, shows the account page, invites users and runs `php artisan panneau:user` on the users of the guard of `panneau.auth.guard`. Its defaults save Eloquent models; the users of the `repository` provider are entities. The plugin gives Panneau what it needs for them, with `folklore/laravel-panneau` 5.0.0-alpha.40 or later:
+
+| Key of `panneau.auth` | The plugin's class | What it does |
+|---|---|---|
+| `user_store` | `Panneau\Auth\UserStore` | Lists the users of the `Users` repository a page at a time (`get()`, ordered by `id`), deletes them with `destroy()`, and reads `name()` and `email()` of the entities |
+| `create_user_using` | `Panneau\Auth\CreateNewUser` | Creates a user through the repository, its address marked verified, as Panneau's default: an invitation unmarks it |
+| `reset_password_using` | `Panneau\Auth\ResetUserPassword` | Sets a new password, without the current one: the reset of the app, `panneau:user edit --password`, accepting an invitation |
+| `update_profile_using` | `Panneau\Auth\UpdateUserProfileInformation` | Saves the name and the email: the account page, `panneau:user edit --name --email` |
+| `update_password_using` | `Panneau\Auth\UpdateUserPassword` | Checks the current password, then sets the new one: the account page |
+
+- **The rules are Panneau's defaults'**, after Fortify's stubs: a name (255 characters at most), an email unique among the users (`findByEmail()`, in the repository's query context), a password that follows `Password::defaults()` and is confirmed. The actions hash the password with the app's hasher, and the repository keeps the hash as it is.
+- **The repository is the guard's provider**: the actions save through the user provider of the current panel's guard, so a site's own repository (`auth.providers.*.repository`) saves its users. A provider that isn't a `Users` repository, such as the `eloquent` guard of another panel, is left to Panneau's defaults, which the plugin's classes call.
+- **Config.** When the module is on and the guard of `panneau.auth.guard` (the default guard when it is null) uses the `repository` driver, the module sets these five keys once the app has booted: a key that is null or still Panneau's default class gets the plugin's class, and a site's own class wins. With another driver, nothing changes. A site sets nothing for the users of its admin:
+
+  ```php
+  // config/auth.php
+  'providers' => ['users' => ['driver' => 'repository']],
+
+  // config/panneau.php
+  'auth' => [
+      'mode' => 'panneau',
+      'password_reset' => true,
+      'invitations' => true,
+  ],
+  ```
+
+  A panel of `panneau.panels` whose own guard uses the `repository` driver, when the root's doesn't, sets the five keys in its `auth` section. The release of laravel-panneau that a site has decides: before 5.0.0-alpha.40, which has no `UserStore`, the module sets nothing.
+- **The email verification** (`panneau.auth.email_verification`): a new email of the account page is unmarked as verified. Unlike Panneau's default, no link is sent with it: the verification link of Panneau's emails needs its internal classes. The app asks the user to verify their address, and sends the link when they ask for it.
+- **Not covered:** two-factor authentication in the `panneau` mode, which still needs Eloquent users in Panneau.
+
 ## Other modules
 
 ([decisions/0012](decisions/0012-other-modules.md)) Customer.io, Google (Places still on `google/apiclient` until it moves to Laravel's HTTP client), PubNub, the view composers and `routeForReactRouter`, the `csv` and `pixel` macros. `daemon:restart` stays in the core.
@@ -370,7 +402,7 @@ The list of `tests/Unit/PublicApiTest.php` is the reference: it fails when a cla
 - **Medias module**: contracts `Contracts\Entities\Media`, `Contracts\Entities\Image`, `Contracts\Entities\Video`, `Contracts\Entities\Audio`, `Contracts\Entities\Document`, `Contracts\Entities\MediaFile`, `Contracts\Entities\MediaMetadata`, `Contracts\Entities\ImageMetadata`, `Contracts\Entities\VideoMetadata`, `Contracts\Entities\AudioMetadata`, `Contracts\Entities\DocumentMetadata`, `Entities\MediaMetadata`, `Entities\ImageMetadata`, `Entities\VideoMetadata`, `Entities\AudioMetadata`, `Entities\DocumentMetadata`, `Contracts\Entities\ImageSize`, `Contracts\Repositories\Medias`; classes and traits `Entities\Media`, `Entities\Image`, `Entities\Video`, `Entities\Audio`, `Entities\Document`, `Entities\MediaFile`, `Entities\ImageSize`, `Models\Media`, `Models\MediaFile`, `Repositories\Medias`, `Eloquent\MediaReferences`, `Http\Resources\MediaResource`, `Http\Resources\MediasCollection`; deprecated until 3.0: `Http\Resources\ImageSizeResource`, `Http\Resources\MediaFileResource`, `Http\Resources\MediaMetadataResource`.
 - **Pages module**: contracts `Contracts\Entities\Page`, `Contracts\Entities\PageMetadata`, `Contracts\Entities\Pageable`, `Contracts\Entities\Block`, `Contracts\Entities\HasBlocks`, `Contracts\Pages\DeclaresBlockSchema`, `Contracts\Pages\DeclaresBlockFields`, `Contracts\Repositories\Pages`; classes and traits `Entities\Page`, `Entities\PageMetadata`, `Entities\Block`, `Entities\Blocks\TextBlock`, `Entities\Blocks\HeadingBlock`, `Entities\Blocks\ImageBlock`, `Entities\Blocks\GalleryBlock`, `Entities\Blocks\QuoteBlock`, `Entities\Blocks\ButtonBlock`, `Entities\Blocks\EmbedBlock`, `Models\Page`, `Models\Concerns\SluggableWithFallback`, `Repositories\Pages`, `Repositories\Concerns\GivesBlockIds`, `Pages\BlockRegistry`, `Pages\BlocksType`, `Pages\BlockLevel`, `Pages\BlockPaths`, `Pages\PageRoutes`, `Pages\InvalidBlockSchema`; deprecated until 3.0: `Contracts\Repositories\Blocks`, `Models\Block`, `Repositories\Blocks`.
 - **Auth module**: contracts `Contracts\Entities\User`, `Contracts\Repositories\Users`; classes and traits `Entities\User`, `Models\User`, `Repositories\Users`.
-- **Panneau module (Panneau 5 plugin)**: `Panneau\BlockTypes`, `Panneau\EntitiesRepository`, `Panneau\SearchableEntitiesRepository`, `Panneau\AdminLocales`, `Panneau\Fields\Blocks`, `Panneau\Fields\Page`, `Panneau\Fields\Pages`, `Panneau\Fields\PageSlug`, `Panneau\Fields\Role`, `Panneau\Resources\Pages`, `Panneau\Resources\Users`, `Panneau\Resources\Medias`, `Panneau\Resources\Concerns\EditsFields`, `Panneau\Policies\PagePolicy`, `Panneau\Policies\UserPolicy`, `Panneau\Policies\MediaPolicy`, `Panneau\Roles\DefaultRoles`, `Panneau\Roles\UserRoleStore`, `Support\OtherLocales`, `Testing\PanneauRepositoryContractTests`.
+- **Panneau module (Panneau 5 plugin)**: `Panneau\BlockTypes`, `Panneau\EntitiesRepository`, `Panneau\SearchableEntitiesRepository`, `Panneau\AdminLocales`, `Panneau\Fields\Blocks`, `Panneau\Fields\Page`, `Panneau\Fields\Pages`, `Panneau\Fields\PageSlug`, `Panneau\Fields\Role`, `Panneau\Resources\Pages`, `Panneau\Resources\Users`, `Panneau\Resources\Medias`, `Panneau\Resources\Concerns\EditsFields`, `Panneau\Policies\PagePolicy`, `Panneau\Policies\UserPolicy`, `Panneau\Policies\MediaPolicy`, `Panneau\Roles\DefaultRoles`, `Panneau\Roles\UserRoleStore`, `Panneau\Auth\UserStore`, `Panneau\Auth\CreateNewUser`, `Panneau\Auth\ResetUserPassword`, `Panneau\Auth\UpdateUserProfileInformation`, `Panneau\Auth\UpdateUserPassword`, `Support\OtherLocales`, `Testing\PanneauRepositoryContractTests`.
 - **HTTP helpers**: `Http\Resources\Collection`, `Http\Resources\PaginationResource`, `Http\Resources\LocalizedResource`, `Http\Resources\LocalizedWithFallbackResource`.
 - **Assets module (deprecated, docs/decisions/0012)**: deprecated until 3.0: `Console\AssetsViewCommand`, `Http\Middleware\LocalMiddleware`.
 - **View composers**: `Composers\RoutesComposer`, `Composers\IntlComposer`, `Composers\Concerns\ComposesIntl`.

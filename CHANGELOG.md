@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Added
+
+- The users of the `repository` provider in Panneau's `panneau` auth mode, with `folklore/laravel-panneau` 5.0.0-alpha.40 or later: the panneau module gives Panneau a `UserStore` (`Panneau\Auth\UserStore`) and the Fortify actions that save through the users repository (`Panneau\Auth\CreateNewUser`, `ResetUserPassword`, `UpdateUserProfileInformation`, `UpdateUserPassword`), with the rules of Panneau's defaults. When the guard of `panneau.auth.guard` uses the `repository` driver, it sets them in `panneau.auth` for the keys a site left to Panneau's defaults, so the login, the password reset, the account page, the invitations and `php artisan panneau:user` work without code of the site. A site's own classes win. With an earlier laravel-panneau, nothing changes ([#265](https://github.com/folkloreinc/laravel-folklore/issues/265)).
+
 ### Changed
 
 - `folklore:upgrade --check` reads the declared reference paths with their conditions, the `patterns` of laravel-json-data's `JsonData::referencePaths()`: `blocks.*.image` when `['at' => 'blocks.*', 'key' => 'type', 'in' => ['text']]` applies to the objects of a union's `text` variant only. A string at the same key of another variant, such as a stack block's `image`, is reported among the strings at paths the cast doesn't declare, instead of as a declared reference ([#246](https://github.com/folkloreinc/laravel-folklore/issues/246)).
