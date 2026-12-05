@@ -13,6 +13,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 - `folklore:upgrade --check` reads the declared reference paths with their conditions, the `patterns` of laravel-json-data's `JsonData::referencePaths()`: `blocks.*.image` when `['at' => 'blocks.*', 'key' => 'type', 'in' => ['text']]` applies to the objects of a union's `text` variant only. A string at the same key of another variant, such as a stack block's `image`, is reported among the strings at paths the cast doesn't declare, instead of as a declared reference ([#246](https://github.com/folkloreinc/laravel-folklore/issues/246)).
 - `SeedsData::replaceDataAtPaths()` matches paths with laravel-json-data's `PathPattern::matching()` instead of the deprecated `Support\Data`, and keeps integer keys. Nothing in the package uses `Support\Data` anymore ([#220](https://github.com/folkloreinc/laravel-folklore/issues/220)).
 
+### Fixed
+
+- Emptying the role of a user in the admin no longer answers `500`: the users repository stores an empty role (`null` or `''`, as a form sends an emptied field) as `Folklore\Models\User::NO_ROLE` (`guest`), the default of the `role` column, which is not nullable. `UserRoleStore` already reads it as a user without a role. It was the only way to take an access away in an admin whose config defines one role ([#264](https://github.com/folkloreinc/laravel-folklore/issues/264)).
+
 ## [2.0.0-alpha.21] - 2026-12-04
 
 On `folklore/laravel-json-data` 1.0.0-alpha.12, whose sync plans are objects, and through its public API instead of the members it made `@internal`; the `panneau` module on `folklore/laravel-panneau` 5.0.0-alpha.37; `Support\Data` deprecated, and media references in JSON data kept in the medias module (decision 0028). Run `composer require folklore/laravel-json-data:^1.0.0-alpha.12`, and `composer require folklore/laravel-panneau:^5.0.0-alpha.37` with the `panneau` module. Breaking changes since alpha.20 are listed first.
