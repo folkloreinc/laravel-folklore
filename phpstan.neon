@@ -4,6 +4,9 @@ includes:
 
 parameters:
     level: max
+    stubFiles:
+        # Fortify's contracts, whose docblocks type the user as its stubs' Eloquent class
+        - tests/phpstan/FortifyContracts.stub
     paths:
         - src
         # The tests that use the contract test traits of src/Testing, so that they are analysed

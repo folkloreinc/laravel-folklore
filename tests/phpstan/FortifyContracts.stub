@@ -1,0 +1,47 @@
+<?php
+
+namespace Laravel\Fortify\Contracts;
+
+// Fortify's docblocks type the user as Illuminate\Foundation\Auth\User, the class of its stubs,
+// but Fortify and Panneau call these actions with the user of the guard, whatever its class:
+// the actions of the panneau module get and create the entities of the `repository` provider
+// (laravel-panneau decision 0041).
+
+interface CreatesNewUsers
+{
+    /**
+     * @param  array<string, mixed>  $input
+     * @return mixed The user it created
+     */
+    public function create(array $input);
+}
+
+interface ResetsUserPasswords
+{
+    /**
+     * @param  mixed  $user
+     * @param  array<string, mixed>  $input
+     * @return void
+     */
+    public function reset($user, array $input);
+}
+
+interface UpdatesUserProfileInformation
+{
+    /**
+     * @param  mixed  $user
+     * @param  array<string, mixed>  $input
+     * @return void
+     */
+    public function update($user, array $input);
+}
+
+interface UpdatesUserPasswords
+{
+    /**
+     * @param  mixed  $user
+     * @param  array<string, mixed>  $input
+     * @return void
+     */
+    public function update($user, array $input);
+}

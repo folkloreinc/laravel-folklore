@@ -177,6 +177,15 @@ A page's data stored by a site's block types with the same ids (`text`, `image`â
 
 The crop chosen in the admin for an image of a block is kept by the standard image and gallery blocks. A site's own image block keeps it once its schema declares `Json::media(transform: true)` and it reads the image with `Folklore\Entities\Image::fromValue()`, which renders the crop in the image's URL and sizes ([json-data.md](json-data.md#media-references-with-their-edits)). Its stored `media://` references need no conversion.
 
+#### The users of the admin
+
+A site on the `repository` user provider turns on Panneau's `panneau` auth mode (its login, password reset, account page and invitations, and `php artisan panneau:user`) with `folklore/laravel-panneau` 5.0.0-alpha.40 or later: the panneau module sets the `UserStore` and the Fortify actions of `panneau.auth` for its users ([architecture.md](architecture.md#users-of-the-admin)). Remove from the site:
+
+- its own Fortify actions in `panneau.auth.*_using` that only save the name, the email or the password through the users repository, and its own `panneau.auth.user_store`, unless they do more than the plugin's;
+- the `panneau.auth.*_using` keys set to Panneau's default classes (`Panneau\Auth\CreateNewUser`â€¦), which fail on entities: the module replaces them, and leaving them changes nothing.
+
+A site whose actions do more (a role on creation, a first and a last name) keeps them: its classes win.
+
 ### Medias
 
 | 1.1 | 2.0 |

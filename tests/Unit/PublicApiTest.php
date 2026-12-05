@@ -154,6 +154,11 @@ class PublicApiTest extends TestCase
         'Folklore\\Panneau\\Policies\\MediaPolicy',
         'Folklore\\Panneau\\Roles\\DefaultRoles',
         'Folklore\\Panneau\\Roles\\UserRoleStore',
+        'Folklore\\Panneau\\Auth\\UserStore',
+        'Folklore\\Panneau\\Auth\\CreateNewUser',
+        'Folklore\\Panneau\\Auth\\ResetUserPassword',
+        'Folklore\\Panneau\\Auth\\UpdateUserProfileInformation',
+        'Folklore\\Panneau\\Auth\\UpdateUserPassword',
         'Folklore\\Support\\OtherLocales',
         'Folklore\\Testing\\PanneauRepositoryContractTests',
         // HTTP helpers
