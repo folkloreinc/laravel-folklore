@@ -332,6 +332,9 @@ class PageFieldsApiTest extends PanneauTestCase
 
     public function test_a_media_model_in_a_block_is_a_media_reference()
     {
+        // The two references are compared whole: their signed thumbnail URLs expire at the
+        // same second only if the clock doesn't move between them
+        $this->freezeSecond();
         $image = $this->image();
         $serialized = $this->serializedBlocks([['type' => 'image', 'image' => $image], ['type' => 'gallery', 'images' => [$image]]]);
 
