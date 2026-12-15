@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.23] - 2026-12-15
+
+Faster Panneau lists: a list resolves the references in the JSON attributes of its page together. The lowest accepted Guzzle is now a release without a security advisory. No breaking change since alpha.22.
+
 ### Changed
 
 - **Security:** the lowest accepted Guzzle is 7.17.4 or 8.6.4 (`^7.17.4|^8.6.4`, was `^7.15.2|^8.0.1`). The releases below are affected by security advisories published since November 2026, such as proxy credentials disclosed to tunneled origins and response header lines misread as separate headers, and Composer no longer installs them. A site on an older Guzzle updates it with `composer update guzzlehttp/guzzle`.
@@ -469,7 +473,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.22...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.23...v2.x
+[2.0.0-alpha.23]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.23
 [2.0.0-alpha.22]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.22
 [2.0.0-alpha.21]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.21
 [2.0.0-alpha.20]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.20
