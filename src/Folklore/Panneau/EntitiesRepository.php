@@ -12,6 +12,7 @@ use Folklore\Contracts\Repositories\QueriesEntities;
 use Folklore\Contracts\Repositories\QueryContextResolver;
 use Folklore\Repositories\Concerns\ChecksSlugs as ChecksSlugsConcern;
 use Folklore\Repositories\Concerns\DuplicatesEntities as DuplicatesEntitiesConcern;
+use Folklore\Repositories\Entities as BaseEntities;
 use Folklore\Repositories\Query\EntitiesQuery;
 use Folklore\Repositories\Query\Sort as EntitiesSort;
 use Folklore\Repositories\Query\SortDirection;
@@ -41,6 +42,9 @@ use Panneau\Resources\Duplication;
  *   that the base repository reads itself (`RESERVED_PARAMS`). The list's sorts are the
  *   `order` param, which the repository's orderable columns allow, then the entity key.
  *   This class has no search: `SearchableEntitiesRepository` gives it to the repository.
+ *   The references in the JSON attributes of a page are resolved together
+ *   (`withJsonReferences()`, for a repository that extends `Folklore\Repositories\Entities`):
+ *   one query per key for the page, not for each entity.
  * - The resource's scope is the repository's query context (`withGlobalQuery()`), for lists,
  *   finds, creates and slug checks. It isn't written on create: the resource sets the values
  *   it needs in `creating()`, and a create whose entity is outside the scope is rolled back.
@@ -83,7 +87,14 @@ class EntitiesRepository implements ChecksSlugs, Duplicable, ResourceRepository
      */
     public function query(ResourceQuery $query): LengthAwarePaginator
     {
-        return $this->scoped($query->scope)->queryEntities($this->toEntitiesQuery($query));
+        $repository = $this->scoped($query->scope);
+        // The references in the JSON attributes of the page, resolved together: an entity that
+        // reads its data, such as its media, then reads it without a query of its own
+        if ($repository instanceof BaseEntities) {
+            $repository = $repository->withJsonReferences();
+        }
+
+        return $repository->queryEntities($this->toEntitiesQuery($query));
     }
 
     public function find(string $id, array $scope): ?object

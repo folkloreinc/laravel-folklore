@@ -6,6 +6,7 @@ use Folklore\Eloquent\JsonData;
 use Folklore\Eloquent\JsonDataCast;
 use Folklore\Eloquent\JsonReference;
 use Folklore\Eloquent\JsonReferenceEntry;
+use Folklore\Panneau\EntitiesRepository;
 use Folklore\Tests\Feature\Eloquent\Fixtures\BrandGame;
 use Folklore\Tests\Feature\Eloquent\Fixtures\Game;
 use Folklore\Tests\Feature\Eloquent\Fixtures\NestedBlock;
@@ -18,6 +19,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
+use Panneau\Query\ResourceQuery;
 
 /**
  * Batch resolution, the reference listing, several JSON attributes per repository, and the
@@ -203,6 +205,25 @@ class JsonDataBatchesTest extends JsonDataTestCase
         $this->assertTrue($loading->loadsJsonReferences());
         $this->assertSame([], $reading);
         $this->assertCount(2, $results);
+    }
+
+    public function test_a_panneau_list_loads_the_json_references_of_its_page()
+    {
+        JsonData::map(['prize' => [Prize::class, 'handle']]);
+        $this->prize('a');
+        $this->prize('b');
+        $this->storedGame(['prizes' => [['prize' => 'prize://a']]]);
+        $this->storedGame(['prizes' => [['prize' => 'prize://b']]]);
+
+        $page = (new EntitiesRepository(new RegistryGames))->query(new ResourceQuery);
+        $reading = $this->queriesOf(function () use ($page) {
+            foreach ($page->items() as $game) {
+                $game->getModel()->data;
+            }
+        });
+
+        $this->assertCount(2, $page->items());
+        $this->assertSame([], $reading);
     }
 
     /**

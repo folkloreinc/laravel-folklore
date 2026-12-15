@@ -11,6 +11,7 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 ### Changed
 
 - **Security:** the lowest accepted Guzzle is 7.17.4 or 8.6.4 (`^7.17.4|^8.6.4`, was `^7.15.2|^8.0.1`). The releases below are affected by security advisories published since November 2026, such as proxy credentials disclosed to tunneled origins and response header lines misread as separate headers, and Composer no longer installs them. A site on an older Guzzle updates it with `composer update guzzlehttp/guzzle`.
+- A Panneau list resolves the references in the JSON attributes of its page together (`withJsonReferences()`), with one query per key for the page. An entity that reads its data when it is built, such as its media, no longer runs its own queries: a list of 20 films and the people it names went from 243 queries to 54 on a site.
 
 ## [2.0.0-alpha.22] - 2026-12-05
 
