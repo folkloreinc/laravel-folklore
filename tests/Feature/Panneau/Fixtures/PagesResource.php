@@ -43,7 +43,7 @@ class PagesResource extends Resource
         ];
     }
 
-    public function toItem(object $item): array
+    public function toItem(object $item, ?array $names = null): array
     {
         if (! $item instanceof PageContract) {
             return [];

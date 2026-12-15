@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Changed
+
+- **Security:** the lowest accepted Guzzle is 7.17.4 or 8.6.4 (`^7.17.4|^8.6.4`, was `^7.15.2|^8.0.1`). The releases below are affected by security advisories published since November 2026, such as proxy credentials disclosed to tunneled origins and response header lines misread as separate headers, and Composer no longer installs them. A site on an older Guzzle updates it with `composer update guzzlehttp/guzzle`.
+
 ## [2.0.0-alpha.22] - 2026-12-05
 
 The users of the `repository` provider in a Panneau admin: with `folklore/laravel-panneau` 5.0.0-alpha.40, the `panneau` module gives Panneau a `UserStore` and Fortify actions for them, so `panneau:user`, the password reset, the account page and the invitations work without a class of the site. Run `composer require folklore/laravel-panneau:^5.0.0-alpha.40` to use them; the module still works from 5.0.0-alpha.37. No breaking change since alpha.21.
