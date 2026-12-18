@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Changed
+
+- **Security:** the lowest accepted Guzzle is 7.19.1 or 8.8.1 (`^7.19.1|^8.8.1`, was `^7.17.4|^8.6.4`). The releases below are affected by PKSA-m2sm-vwsc-j9wy (a `Proxy` request header used as the HTTP proxy on CLI application servers), published on 2026-12-17, and Composer no longer installs them. A site on an older Guzzle updates it with `composer update guzzlehttp/guzzle`.
+
 ## [2.0.0-alpha.23] - 2026-12-15
 
 Faster Panneau lists: a list resolves the references in the JSON attributes of its page together. The lowest accepted Guzzle is now a release without a security advisory. No breaking change since alpha.22.
