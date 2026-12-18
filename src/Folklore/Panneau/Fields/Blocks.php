@@ -8,7 +8,6 @@ use Folklore\Contracts\Entities\HasBlocks;
 use Folklore\Contracts\Entities\ToEntity;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Panneau\BlockTypes;
-use Folklore\Panneau\MediaValues;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -285,8 +284,8 @@ class Blocks extends Repeater
      * Each block of a value, with the fields of its type, from Folklore's block entities or
      * models as from arrays. A block keeps its `id` and its `type`, which aren't fields, in
      * every value that the traversal rebuilds: the serialized blocks, and those of a save.
-     * The media that a page's cast resolved with their edits are first given as Panneau reads
-     * them (`withMediaIds()`).
+     * The media that a page's cast resolved with their edits (`{ "id": <media>, "transform" }`)
+     * are read by Panneau's `MediaValueReader`.
      *
      * @return list<FieldLevel>
      */
@@ -298,7 +297,7 @@ class Blocks extends Repeater
         }
 
         $levels = [];
-        foreach ($this->withMediaIds($blocks) as $index => $block) {
+        foreach ($blocks as $index => $block) {
             $id = self::idOf($block['id'] ?? null);
             $keeps = ['type' => $block['type'] ?? null];
             $levels[] = new FieldLevel(
@@ -533,26 +532,6 @@ class Blocks extends Repeater
         }
 
         return null;
-    }
-
-    /**
-     * Turns the media that the page's cast resolved with the edits they keep
-     * (`{ "id": <media>, "transform" }`, `Json::media(transform: true)`) into the values Panneau
-     * reads (`{ "id", "resource", "transform" }`), so that they keep their transform: Panneau
-     * serializes a media item without one. A media that is gone (`{ "id": null }`) is null.
-     * The media of repeaters and groups are mapped too, at any depth (#191); a nested `Blocks`
-     * field resolves its own.
-     *
-     * @param  list<array<array-key, mixed>>  $blocks
-     * @return list<array<array-key, mixed>>
-     */
-    private function withMediaIds(array $blocks): array
-    {
-        foreach ($blocks as $index => $block) {
-            $blocks[$index] = MediaValues::map($this->typeOf($block)?->getFields() ?? [], $block);
-        }
-
-        return $blocks;
     }
 
     private static function idOf(mixed $value): ?string

@@ -7,6 +7,7 @@ use Folklore\Contracts\Repositories\SearchesEntities;
 use Folklore\Entities\ImageSize;
 use Folklore\Panneau\Auth\AuthDefaults;
 use Illuminate\Support\ServiceProvider;
+use Panneau\Contracts\MediaValueReader as MediaValueReaderContract;
 use Panneau\Repositories\RepositoryAdapters;
 
 /**
@@ -28,6 +29,13 @@ final class PanneauServiceProvider extends ServiceProvider
             // Registered after, so it wins for the repositories that search
             $adapters->register(SearchesEntities::class, SearchableEntitiesRepository::class);
         });
+
+        // Folklore's entities in the values of media fields, with the transform of an `Image`
+        // (docs/decisions/0029), so that no resource converts them in its `toItem()`
+        $this->app->extend(
+            MediaValueReaderContract::class,
+            fn (MediaValueReaderContract $reader): MediaValueReaderContract => new MediaValueReader($reader),
+        );
     }
 
     public function boot(): void
