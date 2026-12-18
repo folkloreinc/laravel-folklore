@@ -1,6 +1,6 @@
 # 0024: Upgraded sites keep the 1.x URLs of their image sizes
 
-- Status: accepted
+- Status: accepted, amended by [0029](0029-legacy-image-urls-are-a-step-of-the-upgrade.md) (the legacy mode is a step of the upgrade, which `--check` reports until the site moves to presets)
 - Date: 2026-11-05
 - Amends: [0008](0008-media-references.md) (the medias module)
 

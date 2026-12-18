@@ -77,22 +77,26 @@ final class MediasCheck implements Check
             );
         }
 
-        $legacyUrls = $this->legacyImageUrls($site);
-        if (count($legacyUrls) > 0) {
-            yield Finding::todo(
-                'Image sizes give the 2.x URLs of `laravel-image` presets in 2.0, which only `Route::image()` serves, and the site has no 2.x image route: every image size would change URL, to one that isn\'t served, and front ends and caches keyed on the 1.x URLs break.',
-                'Set `site.medias.image_urls` to `legacy` (`folklore:upgrade` does), which keeps the 1.x URLs of the sizes of `image.sizes` and their dimensions, until the site moves to presets and `Route::image()`.',
-                $legacyUrls,
-            );
-        }
+        if ($site->config('site.medias.image_urls', ImageSize::PRESETS) === ImageSize::LEGACY) {
+            yield $this->legacyStep($site);
+        } else {
+            $legacyUrls = $this->legacyImageUrls($site);
+            if (count($legacyUrls) > 0) {
+                yield Finding::todo(
+                    'Image sizes give the 2.x URLs of `laravel-image` presets in 2.0, which only `Route::image()` serves, and the site has no 2.x image route: every image size would change URL, to one that isn\'t served, and front ends and caches keyed on the 1.x URLs break.',
+                    'Set `site.medias.image_urls` to `legacy` (`folklore:upgrade` does), which keeps the 1.x URLs of the sizes of `image.sizes` and their dimensions, as a step of the upgrade: the site then moves to presets and `Route::image()` (docs/upgrade.md, "Moving to presets").',
+                    $legacyUrls,
+                );
+            }
 
-        $sizes = $this->locations($this->imageSizes($site));
-        if (count($sizes) > 0) {
-            yield Finding::todo(
-                'Image sizes as `laravel-image` 1.x filters (`image.sizes`): 2.0 gives one size per `laravel-image` 2 preset, unless `site.medias.image_urls` is `legacy`, which keeps reading `image.sizes`.',
-                'Keep `image.sizes` while `site.medias.image_urls` is `legacy`. To move to presets, move each size to a preset of `config(\'image.presets\')`, with `width`, `height`, `fit`, `format` or `quality`.',
-                $sizes,
-            );
+            $sizes = $this->locations($this->imageSizes($site));
+            if (count($sizes) > 0) {
+                yield Finding::todo(
+                    'Image sizes as `laravel-image` 1.x filters (`image.sizes`): 2.0 gives one size per `laravel-image` 2 preset, and reads `image.sizes` only while `site.medias.image_urls` is `legacy`.',
+                    'Move each size to a preset of `config(\'image.presets\')`, with `width`, `height`, `fit`, `format` or `quality` (docs/upgrade.md, "Moving to presets"), or set `site.medias.image_urls` to `legacy` until the site serves `Route::image()`.',
+                    $sizes,
+                );
+            }
         }
 
         $imageSizes = [];
@@ -171,6 +175,103 @@ final class MediasCheck implements Check
             ...$this->imageSizes($site),
             ...$site->matches('/\bimageLegacy\s*\(|\$router->image\s*\(|\bImage::routes\s*\(/'),
         ]);
+    }
+
+    /**
+     * `site.medias.image_urls` set to `legacy`, a step of the upgrade (docs/decisions/0029): the
+     * 1.x URLs of image sizes can't crop, so the edits of Panneau's image editor are ignored.
+     * Its locations are what is left to move to presets: the setting, the image routes without
+     * `Route::image()`, the sizes without a preset, the media fields that drop their edits, and
+     * the images built without them.
+     */
+    protected function legacyStep(Site $site): Finding
+    {
+        $locations = array_map(
+            fn (Occurrence $occurrence) => $occurrence->location().' (`legacy`)',
+            $site->matches('/[\'"]image_urls[\'"]\s*=>/', ['config/site.php']),
+        );
+
+        $legacyRoutes = $site->matches('/\bimageLegacy\s*\(|\$router->image\s*\(|\bImage::routes\s*\(/');
+        if (count($site->matches('/\bRoute::image\s*\(/')) === 0) {
+            $locations = [
+                ...$locations,
+                ...(count($legacyRoutes) > 0
+                    ? array_map(fn (Occurrence $occurrence) => $occurrence->location().' (1.x URLs only: no `Route::image()`)', $legacyRoutes)
+                    : ['routes (no `Route::image()`)']),
+            ];
+        }
+        foreach ($site->matches('/[\'"]as[\'"]\s*=>\s*[\'"]image[\'"]/', ['routes/']) as $occurrence) {
+            $locations[] = $occurrence->location().' (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)';
+        }
+
+        $locations = [...$locations, ...$this->sizesWithoutPreset($site)];
+
+        foreach ($site->files() as $file) {
+            $code = $file->code();
+            if (preg_match_all('/\bJson::media\s*\((?!\s*(?:transform\s*:\s*)?true\b)/', $code, $matches, PREG_OFFSET_CAPTURE) > 0) {
+                foreach ($matches[0] as [, $offset]) {
+                    $locations[] = $file->path.':'.(substr_count($code, "\n", 0, $offset) + 1).' (`Json::media()` without `transform: true`)';
+                }
+            }
+        }
+
+        foreach ($site->files() as $file) {
+            if (! $site->fileReferences($file, 'Folklore\\Entities\\Image')) {
+                continue;
+            }
+            $code = $file->code();
+            $alias = preg_match('/^\s*use\s+\\\\?Folklore\\\\Entities\\\\Image(?:\s+as\s+(\w+))?\s*;/m', $code, $match) === 1 ? ($match[1] ?? 'Image') : null;
+            $names = '\\\\?Folklore\\\\Entities\\\\Image'.(is_null($alias) ? '' : '|'.preg_quote($alias, '/'));
+            foreach ($file->lines as $number => $line) {
+                if (preg_match('/\bnew\s+(?:'.$names.')\s*\(/', $line) === 1) {
+                    $locations[] = "{$file->path}:{$number} (`new Image()`: `Image::fromValue()` reads the edits)";
+                }
+            }
+        }
+
+        return Finding::todo(
+            '`site.medias.image_urls` is `legacy`, a step of the upgrade: image sizes keep their 1.x URLs, which can\'t crop, so the crop, rotation, flips and focal point chosen in Panneau\'s image editor are ignored, and the sizes that crop are cropped at the center. The site isn\'t upgraded until it serves presets with `Route::image()`; 3.0 removes the legacy mode.',
+            'Move to presets (docs/upgrade.md, "Moving to presets"): register `Route::image()` before the 1.x route, give each size of `image.sizes` a preset of `image.presets`, declare the image fields `Json::media(transform: true)` and read them with `Image::fromValue()`, compute the checksums of the files (`mediatheque:upgrade --checksums`) on each database, plan the disk, the rendering and the CDN, then remove `site.medias.image_urls`. What is left in the code is listed here.',
+            $locations,
+        );
+    }
+
+    /**
+     * The sizes of `image.sizes` that no preset of `image.presets` has the name of, but
+     * `original`, by their line in `config/image.php`. Without `image.presets`, laravel-image
+     * reads `image.sizes` as presets: the line of `sizes` then.
+     *
+     * @return list<string>
+     */
+    protected function sizesWithoutPreset(Site $site): array
+    {
+        $sizes = $site->config('image.sizes');
+        $ids = [];
+        foreach (is_array($sizes) ? $sizes : [] as $key => $size) {
+            $id = is_string($key) ? $key : (is_array($size) ? ($size['id'] ?? null) : null);
+            if (is_string($id) && $id !== 'original') {
+                $ids[] = $id;
+            }
+        }
+        if (count($ids) === 0) {
+            return [];
+        }
+
+        $presets = $site->config('image.presets');
+        if (! is_array($presets) || count($presets) === 0) {
+            $line = $site->matches('/^\s*[\'"]sizes[\'"]\s*=>/', ['config/image.php'])[0] ?? null;
+
+            return [($line?->location() ?? 'config/image.php').' (no `image.presets`: laravel-image reads `image.sizes` as presets)'];
+        }
+
+        $locations = [];
+        foreach (array_diff($ids, array_map('strval', array_keys($presets))) as $id) {
+            $name = preg_quote($id, '/');
+            $line = $site->matches('/[\'"]id[\'"]\s*=>\s*[\'"]'.$name.'[\'"]|^\s*[\'"]'.$name.'[\'"]\s*=>\s*\[/', ['config/image.php'])[0] ?? null;
+            $locations[] = ($line?->location() ?? 'config/image.php')." (the size `{$id}`, without a preset)";
+        }
+
+        return $locations;
     }
 
     /**

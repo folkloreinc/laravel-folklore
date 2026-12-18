@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Changed
+
+- `site.medias.image_urls` set to `legacy` is a step of the upgrade, not a final state ([decisions/0029](docs/decisions/0029-legacy-image-urls-are-a-step-of-the-upgrade.md)): its 1.x URLs can't crop, so the crop, rotation, flips and focal point of Panneau's image editor are ignored. `folklore:upgrade --check` reports a site in the legacy mode as to do, after the upgrade too, with what is left to move to presets: the legacy image routes without `Route::image()`, a 1.x route named `image`, the sizes of `image.sizes` without a preset, the `Json::media()` without `transform: true`, and the `new Image()` of `Folklore\Entities\Image`. A site upgraded in the legacy mode now gets that finding, and `--check` exits with an error, until it moves. `folklore:upgrade` still sets `legacy` for a site with no `Route::image()`. The upgrade guide has a recipe, [Moving to presets](docs/upgrade.md#moving-to-presets).
+
 ## [2.0.0-alpha.23] - 2026-12-15
 
 Faster Panneau lists: a list resolves the references in the JSON attributes of its page together. The lowest accepted Guzzle is now a release without a security advisory. No breaking change since alpha.22.
