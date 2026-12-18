@@ -113,10 +113,11 @@ final class ServiceProvider extends BaseServiceProvider
             'Laravel\\Fortify\\Fortify' => 'laravel/fortify',
         ],
         'panneau' => [
-            // An interface of the adapter. composer.json conflicts with the releases below 5.0.0-alpha.37,
-            // the release the module is tested on; below 5.0.0-alpha.36, Panneau has no single traversal
-            // of nested fields, on which `Blocks` is built.
-            'Panneau\\Contracts\\Repositories\\Duplicable' => 'folklore/laravel-panneau ^5.0.0-alpha.37',
+            // An interface of the adapter. composer.json conflicts with the releases below 5.0.0-alpha.49,
+            // the release the module is tested on, whose `MediaValueReader` reads the media of blocks
+            // and resources with their transform; below 5.0.0-alpha.36, Panneau has no single
+            // traversal of nested fields, on which `Blocks` is built.
+            'Panneau\\Contracts\\Repositories\\Duplicable' => 'folklore/laravel-panneau ^5.0.0-alpha.49',
         ],
         'http' => [],
         'assets' => [],

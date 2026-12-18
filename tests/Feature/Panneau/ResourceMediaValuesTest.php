@@ -6,13 +6,15 @@ use Folklore\Contracts\Repositories\Pages;
 use Folklore\Entities\Image as ImageEntity;
 use Folklore\Tests\Feature\Panneau\Fixtures\MediaValues\ImagePage;
 use Folklore\Tests\Feature\Panneau\Fixtures\MediaValues\MediaValuesServiceProvider;
-use Folklore\Tests\Feature\Panneau\Fixtures\MediaValues\RawImagePages;
 use Illuminate\Support\Facades\DB;
+use Panneau\Contracts\MediaValueReader;
+use Panneau\Media\MediaValue;
 
 /**
- * The image fields of a site's resources give the editor the transform saved for this use
- * (`ReadsMediaValues`), as the media of blocks do: on the plugin's `Pages`, and on a resource
- * with its own `toItem()`.
+ * The image fields of a site's resources give the editor the transform saved for this use, as
+ * the media of blocks do, with no site code: the plugin's `MediaValueReader` reads the `Image`
+ * entities and the values of the cast (`{ "id": <media>, "transform" }`) that a `toItem()` or a
+ * `resolveUsing()` gives. On the plugin's `Pages`, and on a resource with its own `toItem()`.
  */
 class ResourceMediaValuesTest extends StandardResourcesTestCase
 {
@@ -144,25 +146,68 @@ class ResourceMediaValuesTest extends StandardResourcesTestCase
             ->assertJsonMissingPath('data.fixed.transform');
     }
 
-    public function test_media_value_converts_one_value()
+    public function test_a_resource_with_its_own_to_item_gives_image_entities_back()
+    {
+        $image = $this->image('Portrait');
+        $other = $this->image('Landscape');
+        $id = $this->app->make(Pages::class)->create([
+            'title' => ['fr' => 'Page'],
+            'image' => ['id' => $image->uid, 'transform' => self::TRANSFORM],
+            'gallery' => [['id' => $other->uid, 'transform' => self::TRANSFORM], ['id' => $image->uid]],
+        ])->id();
+
+        $this->getJson(self::RAW_PATH.'/'.$id)->assertOk()
+            ->assertJsonPath('data.entity.id', $image->uid)
+            ->assertJsonPath('data.entity.resource', 'medias')
+            ->assertJsonPath('data.entity.label', 'Portrait')
+            ->assertJsonPath('data.entity.transform', self::TRANSFORM)
+            ->assertJsonPath('data.entities.0.id', $other->uid)
+            ->assertJsonPath('data.entities.0.transform', self::TRANSFORM)
+            ->assertJsonPath('data.entities.1.id', $image->uid)
+            ->assertJsonPath('data.entities.1.label', 'Portrait')
+            ->assertJsonMissingPath('data.entities.1.transform');
+    }
+
+    public function test_no_transform_reaches_the_admin_when_it_keeps_none()
+    {
+        // The legacy mode of image URLs turns transforms off (docs/decisions/0029)
+        config(['panneau.media.transforms' => false]);
+        $image = $this->image('Portrait');
+        $id = $this->app->make(Pages::class)->create([
+            'title' => ['fr' => 'Page'],
+            'image' => ['id' => $image->uid, 'transform' => self::TRANSFORM],
+        ])->id();
+
+        foreach ([self::PATH, self::RAW_PATH] as $path) {
+            $this->getJson($path.'/'.$id)->assertOk()
+                ->assertJsonPath('data.image.id', $image->uid)
+                ->assertJsonPath('data.image.label', 'Portrait')
+                ->assertJsonMissingPath('data.image.transform');
+        }
+        $this->getJson(self::RAW_PATH.'/'.$id)->assertOk()
+            ->assertJsonPath('data.entity.id', $image->uid)
+            ->assertJsonMissingPath('data.entity.transform');
+    }
+
+    public function test_the_reader_reads_folklore_entities()
     {
         $image = $this->image('Portrait');
         $entity = ImageEntity::fromValue($image);
         $this->assertInstanceOf(ImageEntity::class, $entity);
+        $reader = $this->app->make(MediaValueReader::class);
 
-        $expected = ['id' => $image->uid, 'resource' => 'medias', 'transform' => self::TRANSFORM];
-        $this->assertSame($expected, RawImagePages::convert($entity->withTransform(self::TRANSFORM)));
-        $this->assertSame($expected, RawImagePages::convert(['id' => $image, 'transform' => self::TRANSFORM]));
-        // Without a transform: the model, which Panneau references
-        $this->assertSame($image, RawImagePages::convert($entity));
-        $this->assertSame($image, RawImagePages::convert($image));
-        $this->assertSame(['id' => $image->uid, 'resource' => 'medias'], RawImagePages::convert(['id' => $image]));
-        // A media that is gone, and what isn't a media
-        $this->assertNull(RawImagePages::convert(['id' => null]));
-        $this->assertSame($image->uid, RawImagePages::convert($image->uid));
-
-        // No transform when the admin keeps none (the legacy mode of image URLs)
-        config(['panneau.media.transforms' => false]);
-        $this->assertSame($image, RawImagePages::convert($entity->withTransform(self::TRANSFORM)));
+        // An image with its transform, alone or as the value of the cast
+        $this->assertEquals(new MediaValue($image, self::TRANSFORM), $reader->read($entity->withTransform(self::TRANSFORM)));
+        $this->assertEquals(new MediaValue($image, self::TRANSFORM), $reader->read(['id' => $entity, 'transform' => self::TRANSFORM]));
+        $this->assertEquals(new MediaValue($image, self::TRANSFORM, 'medias'), $reader->read(['id' => $entity, 'transform' => self::TRANSFORM, 'resource' => 'medias']));
+        $this->assertEquals(new MediaValue($image, self::TRANSFORM), $reader->read(['id' => $image, 'transform' => self::TRANSFORM]));
+        // Without a transform: the model
+        $this->assertEquals(new MediaValue($image), $reader->read($entity));
+        $this->assertEquals(new MediaValue($image), $reader->read(['id' => $entity]));
+        $this->assertEquals(new MediaValue($image), $reader->read($image));
+        // A media that is gone, and what the field reads itself
+        $this->assertEquals(new MediaValue(null), $reader->read(['id' => null]));
+        $this->assertNull($reader->read($image->uid));
+        $this->assertNull($reader->read(['id' => $image->uid, 'transform' => self::TRANSFORM]));
     }
 }

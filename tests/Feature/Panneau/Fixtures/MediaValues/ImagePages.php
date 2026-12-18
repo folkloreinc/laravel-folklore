@@ -9,7 +9,8 @@ use Panneau\Fields\Image;
 
 /**
  * The pages resource of a site that adds image fields, read as `Image` entities with their
- * transform (`Image::fromValue()`): the plugin gives the transform back to the editor.
+ * transform (`Image::fromValue()`): the plugin's `MediaValueReader` gives the transform back to
+ * the editor.
  */
 class ImagePages extends Pages
 {

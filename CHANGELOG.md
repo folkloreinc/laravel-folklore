@@ -8,9 +8,13 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The `panneau` module needs `folklore/laravel-panneau` 5.0.0-alpha.49 or later, for its `MediaValueReader`: `composer.json` conflicts with the pre-releases below it, and CI runs the tests on it. The media of blocks keep their transform in the admin through it, instead of a conversion of the plugin. Run `composer require folklore/laravel-panneau:^5.0.0-alpha.49`.
+
 ### Added
 
-- The Panneau plugin gives the transform saved for a use back to the image editor for the image fields of resources, not only for blocks: `Folklore\Panneau\Resources\Concerns\ReadsMediaValues` (`withMediaValues()`, `mediaValue()`) turns an `Image` with a transform, or the value of `Json::media(transform: true)`, into `{ "id", "resource", "transform" }`, at every level, without the transform when the field keeps none. The plugin's `Pages` resource applies it to its fields.
+- The Panneau plugin gives the transform saved for a use back to the image editor for the image fields of every resource, not only for blocks, without site code: it decorates laravel-panneau's `MediaValueReader` ([laravel-panneau#465](https://github.com/folkloreinc/laravel-panneau/pull/465)), so that a `toItem()` or a field's `resolveUsing()` can give an `Image` entity with its transform, another entity with a model, or the value of `Json::media(transform: true)` (`{ "id": <media>, "transform" }`), at every level. The field drops the transform when it keeps none.
 - In the legacy mode of image URLs, the admin has no image editor: the panneau module sets `panneau.media.transforms` to false, which laravel-panneau reads from [#463](https://github.com/folkloreinc/laravel-panneau/pull/463) on. The media and image fields have no editor and no crop step, their `crop()` and `ratios()` are ignored, and a transform saved before is dropped on the next save. A field that calls `transforms(true)` keeps its editor.
 
 ### Changed

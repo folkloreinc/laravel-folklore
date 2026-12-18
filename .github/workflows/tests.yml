@@ -161,11 +161,11 @@ jobs:
         run: vendor/bin/phpunit
 
   panneau-lowest:
-    name: PHP 8.4 - Laravel 13 - laravel-panneau 5.0.0-alpha.37
+    name: PHP 8.4 - Laravel 13 - laravel-panneau 5.0.0-alpha.49
 
-    # composer.json conflicts with the releases of laravel-panneau below 5.0.0-alpha.37, and
-    # ServiceProvider::MODULES checks a class of the adapter. This job runs the tests on the
-    # lowest release accepted, as the guzzle job does for Guzzle. Update both with the
+    # composer.json conflicts with the releases of laravel-panneau below 5.0.0-alpha.49, and
+    # ServiceProvider::MODULES checks a class of the adapter. This job runs the tests on
+    # the lowest release accepted, as the guzzle job does for Guzzle. Update both with the
     # conflict.
     runs-on: ubuntu-latest
 
@@ -193,7 +193,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer require --dev "laravel/framework:13.*" "folklore/laravel-panneau:5.0.0-alpha.37" "orchestra/testbench:11.*" --no-interaction --no-update
+          composer require --dev "laravel/framework:13.*" "folklore/laravel-panneau:5.0.0-alpha.49" "orchestra/testbench:11.*" --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
