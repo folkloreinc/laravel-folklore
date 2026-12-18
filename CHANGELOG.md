@@ -8,6 +8,10 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+## [2.0.0-alpha.24] - 2026-12-18
+
+The legacy mode of image URLs becomes a step of the upgrade, with `folklore:upgrade --check` reporting it and a recipe to move to presets; in that mode, the admin has no image editor. Every resource's image fields get the transform saved for their use back in the editor, without site code. The lowest accepted Guzzle is a release without the advisory of 2026-12-17.
+
 ### Breaking changes
 
 - The `panneau` module needs `folklore/laravel-panneau` 5.0.0-alpha.49 or later, for its `MediaValueReader`: `composer.json` conflicts with the pre-releases below it, and CI runs the tests on it. The media of blocks keep their transform in the admin through it, instead of a conversion of the plugin. Run `composer require folklore/laravel-panneau:^5.0.0-alpha.49`.
@@ -488,7 +492,8 @@ The core and `JsonDataCast`, and the medias module on `laravel-mediatheque` 2 an
 
 - `make:entity` generated an entity and a repository that implemented themselves instead of their contracts, so they didn't load.
 
-[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.23...v2.x
+[Unreleased]: https://github.com/folkloreinc/laravel-folklore/compare/v2.0.0-alpha.24...v2.x
+[2.0.0-alpha.24]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.24
 [2.0.0-alpha.23]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.23
 [2.0.0-alpha.22]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.22
 [2.0.0-alpha.21]: https://github.com/folkloreinc/laravel-folklore/releases/tag/v2.0.0-alpha.21
