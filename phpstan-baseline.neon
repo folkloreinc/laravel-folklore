@@ -1453,12 +1453,6 @@ parameters:
 			path: src/Folklore/Entities/Page.php
 
 		-
-			message: '#^Method Folklore\\Entities\\Page\:\:image\(\) should return Folklore\\Contracts\\Entities\\Image\|null but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Folklore/Entities/Page.php
-
-		-
 			message: '#^Method Folklore\\Entities\\Page\:\:pageType\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1

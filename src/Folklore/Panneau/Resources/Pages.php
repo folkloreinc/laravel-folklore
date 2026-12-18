@@ -10,6 +10,7 @@ use Folklore\Panneau\Fields\Blocks;
 use Folklore\Panneau\Fields\Page as PageField;
 use Folklore\Panneau\Fields\PageSlug;
 use Folklore\Panneau\Resources\Concerns\EditsFields;
+use Folklore\Panneau\Resources\Concerns\ReadsMediaValues;
 use Folklore\Support\OtherLocales;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -44,10 +45,13 @@ use Throwable;
  *   page, such as a parent, shows it under the title.
  * - Saving keeps the locales of the page and of its blocks that the admin doesn't edit
  *   (`updating()`).
+ * - The image fields that a site adds give the editor the edits saved for this use
+ *   (`ReadsMediaValues`): their `resolveUsing()` returns the `Image` entity, with its transform.
  */
 class Pages extends Resource
 {
     use EditsFields;
+    use ReadsMediaValues;
 
     public function repository(): ?string
     {
@@ -133,6 +137,15 @@ class Pages extends Resource
     public function allFields(): array
     {
         return [...parent::allFields(), $this->urlField()];
+    }
+
+    /**
+     * The values of the fields, with the images that keep a transform as the image editor reads
+     * them (`ReadsMediaValues`).
+     */
+    public function toItem(object $item, ?array $names = null): array
+    {
+        return $this->withMediaValues($item, parent::toItem($item, $names));
     }
 
     public function itemSubtitle(): ?string

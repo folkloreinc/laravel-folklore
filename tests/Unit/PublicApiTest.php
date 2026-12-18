@@ -149,6 +149,7 @@ class PublicApiTest extends TestCase
         'Folklore\\Panneau\\Resources\\Users',
         'Folklore\\Panneau\\Resources\\Medias',
         'Folklore\\Panneau\\Resources\\Concerns\\EditsFields',
+        'Folklore\\Panneau\\Resources\\Concerns\\ReadsMediaValues',
         'Folklore\\Panneau\\Policies\\PagePolicy',
         'Folklore\\Panneau\\Policies\\UserPolicy',
         'Folklore\\Panneau\\Policies\\MediaPolicy',

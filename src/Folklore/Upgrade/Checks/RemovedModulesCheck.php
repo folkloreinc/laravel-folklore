@@ -92,6 +92,7 @@ final class RemovedModulesCheck implements Check
         'Folklore\\Panneau\\Fields\\Pages',
         'Folklore\\Panneau\\Fields\\PageSlug',
         'Folklore\\Panneau\\Fields\\Role',
+        'Folklore\\Panneau\\MediaValues',
         'Folklore\\Panneau\\Policies\\MediaPolicy',
         'Folklore\\Panneau\\Policies\\PagePolicy',
         'Folklore\\Panneau\\Policies\\UserPolicy',
@@ -99,6 +100,7 @@ final class RemovedModulesCheck implements Check
         'Folklore\\Panneau\\Resources\\Pages',
         'Folklore\\Panneau\\Resources\\Users',
         'Folklore\\Panneau\\Resources\\Concerns\\EditsFields',
+        'Folklore\\Panneau\\Resources\\Concerns\\ReadsMediaValues',
         'Folklore\\Panneau\\Roles\\DefaultRoles',
         'Folklore\\Panneau\\Roles\\UserRoleStore',
     ];

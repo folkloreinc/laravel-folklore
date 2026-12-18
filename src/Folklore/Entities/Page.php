@@ -117,7 +117,8 @@ class Page implements HasModel, PageContract
 
     public function image(): ?ImageContract
     {
-        return once(fn () => to_entity(data_get($this->data, 'image')));
+        // The media, or `{ id, transform }` with the edits of this use (`Json::media(transform: true)`)
+        return once(fn () => Image::fromValue(data_get($this->data, 'image')));
     }
 
     public function metadata(): PageMetadataContract
