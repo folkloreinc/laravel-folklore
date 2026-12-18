@@ -8,9 +8,16 @@ All notable changes to `folklore/laravel-folklore` 2.x are documented in this fi
 
 ## [Unreleased]
 
+### Added
+
+- The Panneau plugin gives the transform saved for a use back to the image editor for the image fields of resources, not only for blocks: `Folklore\Panneau\Resources\Concerns\ReadsMediaValues` (`withMediaValues()`, `mediaValue()`) turns an `Image` with a transform, or the value of `Json::media(transform: true)`, into `{ "id", "resource", "transform" }`, at every level, without the transform when the field keeps none. The plugin's `Pages` resource applies it to its fields.
+- In the legacy mode of image URLs, the admin has no image editor: the panneau module sets `panneau.media.transforms` to false, which laravel-panneau reads from [#463](https://github.com/folkloreinc/laravel-panneau/pull/463) on. The media and image fields have no editor and no crop step, their `crop()` and `ratios()` are ignored, and a transform saved before is dropped on the next save. A field that calls `transforms(true)` keeps its editor.
+
 ### Changed
 
 - **Security:** the lowest accepted Guzzle is 7.19.1 or 8.8.1 (`^7.19.1|^8.8.1`, was `^7.17.4|^8.6.4`). The releases below are affected by PKSA-m2sm-vwsc-j9wy (a `Proxy` request header used as the HTTP proxy on CLI application servers), published on 2026-12-17, and Composer no longer installs them. A site on an older Guzzle updates it with `composer update guzzlehttp/guzzle`.
+- `Page::image()` reads the value with `Image::fromValue()`, so a page model whose `image` is `Json::media(transform: true)` gives its image with the edits of the use.
+- `site.medias.image_urls` set to `legacy` is a step of the upgrade, not a final state ([decisions/0029](docs/decisions/0029-legacy-image-urls-are-a-step-of-the-upgrade.md)): its 1.x URLs can't crop, so the crop, rotation, flips and focal point of Panneau's image editor are ignored. `folklore:upgrade --check` reports a site in the legacy mode as to do, after the upgrade too, with what is left to move to presets: the legacy image routes without `Route::image()`, a 1.x route named `image`, the sizes of `image.sizes` without a preset, the `Json::media()` without `transform: true` (but those of keys that name other media: `video`, `files`…), and the `new Image()` of `Folklore\Entities\Image` (grouped `use` statements included). A site upgraded in the legacy mode now gets that finding, and `--check` exits with an error, until it moves. `folklore:upgrade` still sets `legacy` for a site with no `Route::image()`. The upgrade guide has a recipe, [Moving to presets](docs/upgrade.md#moving-to-presets).
 
 ## [2.0.0-alpha.23] - 2026-12-15
 

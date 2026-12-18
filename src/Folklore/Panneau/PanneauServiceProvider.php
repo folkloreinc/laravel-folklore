@@ -4,6 +4,7 @@ namespace Folklore\Panneau;
 
 use Folklore\Contracts\Repositories\QueriesEntities;
 use Folklore\Contracts\Repositories\SearchesEntities;
+use Folklore\Entities\ImageSize;
 use Folklore\Panneau\Auth\AuthDefaults;
 use Illuminate\Support\ServiceProvider;
 use Panneau\Repositories\RepositoryAdapters;
@@ -33,6 +34,13 @@ final class PanneauServiceProvider extends ServiceProvider
     {
         // The labels of the standard resources, block types and roles: `folklore::panneau.*`
         $this->loadTranslationsFrom(__DIR__.'/../../lang', 'folklore');
+
+        // The 1.x URLs of image sizes render none of the edits of Panneau's image editor
+        // (docs/decisions/0029): its media and image fields have no editor, unless a field
+        // calls `transforms(true)`. Read by the laravel-panneau that has `panneau.media.transforms`.
+        if (ImageSize::usesLegacyUrls()) {
+            config(['panneau.media.transforms' => false]);
+        }
 
         // The users of the `repository` provider in the admin (`panneau.auth`), once every
         // provider has booted, so that the guard of a site's own provider is read

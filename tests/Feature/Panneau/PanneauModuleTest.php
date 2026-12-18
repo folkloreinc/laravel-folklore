@@ -42,4 +42,25 @@ class PanneauModuleTest extends TestCase
 
         $this->assertFalse($this->app->make(RepositoryAdapters::class)->supports(new Articles));
     }
+
+    public function test_the_legacy_image_urls_turn_off_the_image_editor()
+    {
+        $this->assertNotFalse(config('panneau.media.transforms'));
+
+        $this->legacyImageUrls = true;
+        $this->refreshApplication();
+
+        $this->assertFalse(config('panneau.media.transforms'));
+    }
+
+    private bool $legacyImageUrls = false;
+
+    protected function resolveApplicationConfiguration($app)
+    {
+        parent::resolveApplicationConfiguration($app);
+
+        if ($this->legacyImageUrls) {
+            $app['config']->set('site.medias.image_urls', 'legacy');
+        }
+    }
 }

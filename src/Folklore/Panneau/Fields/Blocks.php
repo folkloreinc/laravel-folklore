@@ -3,12 +3,12 @@
 namespace Folklore\Panneau\Fields;
 
 use ArrayObject;
-use Closure;
 use Folklore\Contracts\Entities\Block as BlockContract;
 use Folklore\Contracts\Entities\HasBlocks;
 use Folklore\Contracts\Entities\ToEntity;
 use Folklore\Pages\BlockRegistry;
 use Folklore\Panneau\BlockTypes;
+use Folklore\Panneau\MediaValues;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -23,9 +23,6 @@ use Panneau\Fields\Traversal\FieldLevel;
 use Panneau\Forms\RuleSet;
 use Panneau\Forms\SaveContext;
 use Panneau\Forms\ValidationContext;
-use Panneau\Media\MediaTransform;
-use Panneau\Resources\MediaResource;
-use Panneau\Resources\ResourceRegistry;
 
 /**
  * The blocks of a page, or of a block: a Panneau `repeater` of typed blocks
@@ -543,122 +540,19 @@ class Blocks extends Repeater
      * (`{ "id": <media>, "transform" }`, `Json::media(transform: true)`) into the values Panneau
      * reads (`{ "id", "resource", "transform" }`), so that they keep their transform: Panneau
      * serializes a media item without one. A media that is gone (`{ "id": null }`) is null.
+     * The media of repeaters and groups are mapped too, at any depth (#191); a nested `Blocks`
+     * field resolves its own.
      *
      * @param  list<array<array-key, mixed>>  $blocks
      * @return list<array<array-key, mixed>>
      */
     private function withMediaIds(array $blocks): array
     {
-        $resources = app(ResourceRegistry::class);
-        $ids = function (Media $field, mixed $value) use ($resources): mixed {
-            $libraries = null;
-            $entry = function (mixed $entry) use ($field, $resources, &$libraries): mixed {
-                if (! is_array($entry) || ! array_key_exists('id', $entry) || ! (is_object($entry['id']) || $entry['id'] === null)) {
-                    return $entry;
-                }
-                if ($entry['id'] === null) {
-                    return null;
-                }
-                $libraries ??= self::librariesOf($resources, $field);
-                $library = self::libraryOfItem($libraries, $entry['id']);
-                $value = $library !== null
-                    ? ['id' => $resources->repository($library)->id($entry['id']), 'resource' => $library->id()]
-                    : ['id' => Media::idOf(data_get($entry['id'], 'id'))];
-                $transform = MediaTransform::normalize($entry['transform'] ?? null);
-                if ($transform !== null) {
-                    $value['transform'] = $transform;
-                }
-
-                return $value;
-            };
-            $convert = fn (mixed $value): mixed => $field->isMultiple() && is_array($value) && array_is_list($value)
-                ? array_map($entry, $value)
-                : $entry($value);
-
-            return self::isLocalizedMedia($field, $value) && is_array($value)
-                ? array_map($convert, $value)
-                : $convert($value);
-        };
         foreach ($blocks as $index => $block) {
-            $blocks[$index] = self::mapMedia($this->typeOf($block)?->getFields() ?? [], $block, $ids);
+            $blocks[$index] = MediaValues::map($this->typeOf($block)?->getFields() ?? [], $block);
         }
 
         return $blocks;
-    }
-
-    /**
-     * Maps the values of the media fields among the fields of a block, and of the repeaters and
-     * groups among them, at any depth (#191). A nested `Blocks` field resolves its own media.
-     *
-     * @param  list<Field>  $fields
-     * @param  array<array-key, mixed>  $values
-     * @param  Closure(Media, mixed): mixed  $map
-     * @return array<array-key, mixed>
-     */
-    private static function mapMedia(array $fields, array $values, Closure $map): array
-    {
-        foreach ($fields as $field) {
-            $name = $field->name();
-            if ($field instanceof self || ! isset($values[$name])) {
-                continue;
-            }
-            $value = $values[$name];
-            if ($field instanceof Media) {
-                $values[$name] = $map($field, $value);
-            } elseif ($field instanceof Group && is_array($value)) {
-                $values[$name] = self::mapMedia($field->getFields(), $value, $map);
-            } elseif ($field instanceof Repeater && is_array($value) && array_is_list($value)) {
-                foreach ($field->levels($value) as $level) {
-                    if ($level->index !== null && is_array($level->values)) {
-                        $value[$level->index] = self::mapMedia($level->fields, $level->values, $map);
-                    }
-                }
-                $values[$name] = $value;
-            }
-        }
-
-        return $values;
-    }
-
-    /**
-     * The libraries of a media field, by id.
-     *
-     * @return array<string, MediaResource>
-     */
-    private static function librariesOf(ResourceRegistry $resources, Media $field): array
-    {
-        $libraries = [];
-        foreach ($resources->mediaLibraries($field->libraries()) as $library) {
-            $libraries[$library->id()] = $library;
-        }
-
-        return $libraries;
-    }
-
-    /**
-     * Whether the value of a media field is keyed by locale.
-     */
-    private static function isLocalizedMedia(Media $field, mixed $value): bool
-    {
-        return $field->isLocalized() && is_array($value) && ! array_is_list($value) && ! array_key_exists('id', $value);
-    }
-
-    /**
-     * The library of a media item, such as a model that a block's data resolved: the first of
-     * the libraries whose items are of its class, or the only one.
-     *
-     * @param  array<string, MediaResource>  $libraries
-     */
-    private static function libraryOfItem(array $libraries, object $item): ?MediaResource
-    {
-        foreach ($libraries as $library) {
-            $class = $library->itemClass();
-            if ($class !== null && $item instanceof $class) {
-                return $library;
-            }
-        }
-
-        return count($libraries) === 1 ? reset($libraries) : null;
     }
 
     private static function idOf(mixed $value): ?string
