@@ -119,13 +119,13 @@ jobs:
     # composer.json accepts Guzzle 7 and 8. The other jobs install the latest
     # release allowed by each Laravel version: Guzzle 7 on Laravel 12, Guzzle 8
     # on Laravel 13. This job checks the lowest patched release of each line
-    # (GHSA-v5mv-p594-2x33).
+    # (PKSA-m2sm-vwsc-j9wy).
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        guzzle: ['7.17.4', '8.6.4']
+        guzzle: ['7.19.1', '8.8.1']
 
     steps:
       - name: Checkout
