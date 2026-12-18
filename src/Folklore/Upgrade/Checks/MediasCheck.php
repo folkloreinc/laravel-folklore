@@ -238,8 +238,15 @@ final class MediasCheck implements Check
     }
 
     /**
-     * The keys of JSON fields whose media are no images: their transform does nothing, so
-     * `Json::media()` without `transform: true` is fine there.
+     * The keys of JSON fields that name an image, even with a word of `NON_IMAGE_KEYS`
+     * (`cover_file`, `video_thumbnail`).
+     */
+    public const IMAGE_KEYS = '/image|photo|picture|cover|poster|thumbnail|logo|avatar|banner|visual|illustration/i';
+
+    /**
+     * The keys of JSON fields whose media are no images, unless they also name an image
+     * (`IMAGE_KEYS`): their transform does nothing, so `Json::media()` without
+     * `transform: true` is fine there.
      */
     public const NON_IMAGE_KEYS = '/(?:^|_)(?:videos?|audios?|sounds?|podcasts?|files?|documents?|pdfs?|attachments?|downloads?|subtitles?|captions?|tracks?)$/i';
 
@@ -260,7 +267,8 @@ final class MediasCheck implements Check
             return false;
         }
 
-        return preg_match(self::NON_IMAGE_KEYS, $key) === 1;
+        // `cover_file`, `image_file`: an image all the same
+        return preg_match(self::NON_IMAGE_KEYS, $key) === 1 && preg_match(self::IMAGE_KEYS, $key) !== 1;
     }
 
     /**
@@ -303,20 +311,66 @@ final class MediasCheck implements Check
         $locations = [];
         foreach ($site->files() as $file) {
             $code = $file->code();
-            if (preg_match_all('/\bimageLegacy\s*\(/', $code, $calls, PREG_OFFSET_CAPTURE) === 0) {
+            if (preg_match_all('/\bimageLegacy\s*\(|\$router->image\s*\(|\bImage::routes\s*\(/', $code, $calls, PREG_OFFSET_CAPTURE) === 0) {
                 continue;
             }
-            foreach ($calls[0] as [, $offset]) {
-                $start = max((int) strrpos(substr($code, 0, $offset), ';'), (int) strrpos(substr($code, 0, $offset), '{'), (int) strrpos(substr($code, 0, $offset), '}'));
-                $end = strpos($code, ';', $offset);
-                $statement = substr($code, $start, ($end === false ? strlen($code) : $end) - $start);
+            foreach ($calls[0] as [$call, $offset]) {
+                $before = substr($code, 0, $offset);
+                $start = max((int) strrpos($before, ';'), (int) strrpos($before, '{'), (int) strrpos($before, '}'));
+                $statement = substr($code, $start, $this->statementEnd($code, $offset + strlen($call) - 1) - $start);
                 if (preg_match('/[\'"]as[\'"]\s*=>\s*[\'"]image[\'"]|->name\s*\(\s*[\'"]image[\'"]\s*\)/', $statement, $name, PREG_OFFSET_CAPTURE) === 1) {
                     $locations[] = $file->path.':'.(substr_count($code, "\n", 0, $start + $name[0][1]) + 1);
+                } elseif (str_starts_with($call, 'Image::routes') && preg_match('/[\'"]as[\'"]\s*=>|->name\s*\(/', $statement) !== 1) {
+                    // Image::routes() names its route `image` by default
+                    $locations[] = $file->path.':'.(substr_count($code, "\n", 0, $offset) + 1);
                 }
             }
         }
 
         return $locations;
+    }
+
+    /**
+     * Where the statement of a call ends: after the parenthesis that closes the one at
+     * `$open`, and its chained calls, at the next `;`. Strings are skipped, so that a `;`
+     * or a parenthesis in them, or in a closure's body, doesn't end it early.
+     */
+    protected function statementEnd(string $code, int $open): int
+    {
+        $depth = 0;
+        $length = strlen($code);
+        for ($index = $open; $index < $length; $index++) {
+            $char = $code[$index];
+            if ($char === '\'' || $char === '"') {
+                $index = $this->stringEnd($code, $index);
+            } elseif ($char === '(' || $char === '[' || $char === '{') {
+                $depth++;
+            } elseif ($char === ')' || $char === ']' || $char === '}') {
+                $depth--;
+            } elseif ($char === ';' && $depth <= 0) {
+                return $index;
+            }
+        }
+
+        return $length;
+    }
+
+    /**
+     * The offset of the quote that closes the string opened at `$open`.
+     */
+    private function stringEnd(string $code, int $open): int
+    {
+        $quote = $code[$open];
+        $length = strlen($code);
+        for ($index = $open + 1; $index < $length; $index++) {
+            if ($code[$index] === '\\') {
+                $index++;
+            } elseif ($code[$index] === $quote) {
+                return $index;
+            }
+        }
+
+        return $length;
     }
 
     /**
@@ -350,7 +404,12 @@ final class MediasCheck implements Check
         $locations = [];
         foreach (array_diff($ids, array_map('strval', array_keys($presets))) as $id) {
             $name = preg_quote($id, '/');
-            $line = $site->matches('/[\'"]id[\'"]\s*=>\s*[\'"]'.$name.'[\'"]|^\s*[\'"]'.$name.'[\'"]\s*=>\s*\[/', ['config/image.php'])[0] ?? null;
+            // The size's line under `sizes`, not a filter of the same name above it
+            $sizesLine = $site->matches('/^\s*[\'"]sizes[\'"]\s*=>/', ['config/image.php'])[0]->line ?? 0;
+            $line = array_values(array_filter(
+                $site->matches('/[\'"]id[\'"]\s*=>\s*[\'"]'.$name.'[\'"]|^\s*[\'"]'.$name.'[\'"]\s*=>\s*\[/', ['config/image.php']),
+                fn (Occurrence $occurrence) => $occurrence->line > $sizesLine,
+            ))[0] ?? null;
             $locations[] = ($line?->location() ?? 'config/image.php')." (the size `{$id}`, without a preset)";
         }
 

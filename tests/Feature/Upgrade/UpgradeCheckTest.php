@@ -417,6 +417,44 @@ class UpgradeCheckTest extends TestCase
         ], $finding->locations);
     }
 
+    public function test_the_legacy_step_finds_every_1x_route_named_image()
+    {
+        config()->set('site.medias.image_urls', 'legacy');
+        config()->set('image.sizes', []);
+
+        $finding = $this->finding($this->checkFiles(new MediasCheck, [
+            'config/site.php' => "<?php\n\nreturn [\n    'medias' => [\n        'image_urls' => 'legacy',\n    ],\n];\n",
+            'routes/images.php' => "<?php\n\nRoute::image();\nRoute::group([], function (\$router) {\n    \$router->image(['as' => 'image', 'pattern' => '{p}']);\n});\nImage::routes();\nImage::routes(['as' => 'image.legacy']);\nRoute::imageLegacy('{q}', [\n    'filter' => fn () => 'a;b',\n    'as' => 'image',\n]);\n",
+        ]), 'a step of the upgrade');
+
+        $this->assertEqualsCanonicalizing([
+            'config/site.php:5 (`legacy`)',
+            'routes/images.php:5 (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)',
+            'routes/images.php:7 (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)',
+            'routes/images.php:11 (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)',
+        ], $finding->locations);
+    }
+
+    public function test_the_legacy_step_keeps_image_keys_and_points_at_the_size_not_a_filter()
+    {
+        config()->set('site.medias.image_urls', 'legacy');
+        config()->set('image.sizes', [['id' => 'thumbnail', 'width' => 200, 'height' => 200]]);
+        config()->set('image.presets', ['small' => ['width' => 500]]);
+
+        $finding = $this->finding($this->checkFiles(new MediasCheck, [
+            'config/site.php' => "<?php\n\nreturn [\n    'medias' => [\n        'image_urls' => 'legacy',\n    ],\n];\n",
+            'config/image.php' => "<?php\n\nreturn [\n    'filters' => [\n        'thumbnail' => [\n            'width' => 100,\n        ],\n    ],\n    'sizes' => [\n        'thumbnail' => [\n            'width' => 200,\n        ],\n    ],\n];\n",
+            'routes/images.php' => "<?php\n\nRoute::image();\n",
+            'app/Models/Film.php' => "<?php\n\nclass Film extends Model\n{\n    public function jsonDataSchema()\n    {\n        return Json::object([\n            'cover_file' => Json::media(),\n            'video' => Json::media(),\n        ]);\n    }\n}\n",
+        ]), 'a step of the upgrade');
+
+        $this->assertEqualsCanonicalizing([
+            'config/site.php:5 (`legacy`)',
+            'config/image.php:10 (the size `thumbnail`, without a preset)',
+            'app/Models/Film.php:8 (`Json::media()` without `transform: true`)',
+        ], $finding->locations);
+    }
+
     public function test_the_legacy_step_reports_sizes_read_as_presets_without_image_presets()
     {
         config()->set('site.medias.image_urls', 'legacy');
