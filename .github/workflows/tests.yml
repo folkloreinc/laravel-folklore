@@ -166,8 +166,7 @@ jobs:
     # composer.json conflicts with the releases of laravel-panneau below 5.0.0-alpha.49, and
     # ServiceProvider::MODULES checks a class of the adapter. This job runs the tests on
     # the lowest release accepted, as the guzzle job does for Guzzle. Update both with the
-    # conflict. TEMPORARY: until laravel-panneau releases #463 and #465, it installs their branch
-    # (from the vcs repository of composer.json) as 5.0.0-alpha.49.
+    # conflict.
     runs-on: ubuntu-latest
 
     steps:
@@ -194,7 +193,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer require --dev "laravel/framework:13.*" "folklore/laravel-panneau:dev-feat/media-values-reader as 5.0.0-alpha.49" "orchestra/testbench:11.*" --no-interaction --no-update
+          composer require --dev "laravel/framework:13.*" "folklore/laravel-panneau:5.0.0-alpha.49" "orchestra/testbench:11.*" --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Show installed versions
