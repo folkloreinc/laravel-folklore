@@ -200,8 +200,8 @@ final class MediasCheck implements Check
                     : ['routes (no `Route::image()`)']),
             ];
         }
-        foreach ($site->matches('/[\'"]as[\'"]\s*=>\s*[\'"]image[\'"]/', ['routes/']) as $occurrence) {
-            $locations[] = $occurrence->location().' (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)';
+        foreach ($this->legacyRoutesNamedImage($site) as $location) {
+            $locations[] = $location.' (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)';
         }
 
         $locations = [...$locations, ...$this->sizesWithoutPreset($site)];
@@ -210,18 +210,19 @@ final class MediasCheck implements Check
             $code = $file->code();
             if (preg_match_all('/\bJson::media\s*\((?!\s*(?:transform\s*:\s*)?true\b)/', $code, $matches, PREG_OFFSET_CAPTURE) > 0) {
                 foreach ($matches[0] as [, $offset]) {
+                    if ($this->holdsNoImage($code, $offset)) {
+                        continue;
+                    }
                     $locations[] = $file->path.':'.(substr_count($code, "\n", 0, $offset) + 1).' (`Json::media()` without `transform: true`)';
                 }
             }
         }
 
         foreach ($site->files() as $file) {
-            if (! $site->fileReferences($file, 'Folklore\\Entities\\Image')) {
+            $names = $this->imageClassNames($site, $file);
+            if (is_null($names)) {
                 continue;
             }
-            $code = $file->code();
-            $alias = preg_match('/^\s*use\s+\\\\?Folklore\\\\Entities\\\\Image(?:\s+as\s+(\w+))?\s*;/m', $code, $match) === 1 ? ($match[1] ?? 'Image') : null;
-            $names = '\\\\?Folklore\\\\Entities\\\\Image'.(is_null($alias) ? '' : '|'.preg_quote($alias, '/'));
             foreach ($file->lines as $number => $line) {
                 if (preg_match('/\bnew\s+(?:'.$names.')\s*\(/', $line) === 1) {
                     $locations[] = "{$file->path}:{$number} (`new Image()`: `Image::fromValue()` reads the edits)";
@@ -234,6 +235,88 @@ final class MediasCheck implements Check
             'Move to presets (docs/upgrade.md, "Moving to presets"): register `Route::image()` before the 1.x route, give each size of `image.sizes` a preset of `image.presets`, declare the image fields `Json::media(transform: true)` and read them with `Image::fromValue()`, compute the checksums of the files (`mediatheque:upgrade --checksums`) on each database, plan the disk, the rendering and the CDN, then remove `site.medias.image_urls`. What is left in the code is listed here.',
             $locations,
         );
+    }
+
+    /**
+     * The keys of JSON fields whose media are no images: their transform does nothing, so
+     * `Json::media()` without `transform: true` is fine there.
+     */
+    public const NON_IMAGE_KEYS = '/(?:^|_)(?:videos?|audios?|sounds?|podcasts?|files?|documents?|pdfs?|attachments?|downloads?|subtitles?|captions?|tracks?)$/i';
+
+    /**
+     * Whether the `Json::media()` at an offset is the value of a key that names media that
+     * aren't images (`'video' => Json::media()`, `'files' => Json::list(Json::media())`):
+     * the nearest `'key' =>` before it, in the same statement.
+     */
+    protected function holdsNoImage(string $code, int $offset): bool
+    {
+        $before = substr($code, 0, $offset);
+        if (preg_match_all('/[\'"](\w+)[\'"]\s*=>/', $before, $keys, PREG_OFFSET_CAPTURE) === 0) {
+            return false;
+        }
+        [$key, $position] = $keys[1][count($keys[1]) - 1];
+        // Another value between the key and the call: the key isn't the field's
+        if (preg_match('/[,;]/', substr($before, $position)) === 1) {
+            return false;
+        }
+
+        return preg_match(self::NON_IMAGE_KEYS, $key) === 1;
+    }
+
+    /**
+     * The names a file gives Folklore's `Image` entity, as a pattern: its full name, the alias
+     * of a `use`, grouped (`use Folklore\Entities\{Image, ImageSize};`) or not. Null when the
+     * file doesn't name it.
+     */
+    protected function imageClassNames(Site $site, SourceFile $file): ?string
+    {
+        $code = $file->code();
+        $names = [];
+        if (preg_match('/^\s*use\s+\\\\?Folklore\\\\Entities\\\\Image(?:\s+as\s+(\w+))?\s*;/m', $code, $match) === 1) {
+            $names[] = $match[1] ?? 'Image';
+        }
+        if (preg_match_all('/^\s*use\s+\\\\?Folklore\\\\Entities\\\\\{([^}]*)\}\s*;/m', $code, $groups) > 0) {
+            foreach ($groups[1] as $group) {
+                foreach (explode(',', $group) as $entry) {
+                    if (preg_match('/^\s*Image(?:\s+as\s+(\w+))?\s*$/', $entry, $item) === 1) {
+                        $names[] = $item[1] ?? 'Image';
+                    }
+                }
+            }
+        }
+        if (count($names) === 0 && ! $site->fileReferences($file, 'Folklore\\Entities\\Image')) {
+            return null;
+        }
+
+        return implode('|', ['\\\\?Folklore\\\\Entities\\\\Image', ...array_map(fn (string $name) => preg_quote($name, '/'), $names)]);
+    }
+
+    /**
+     * The 1.x image routes named `image`, wherever the site registers them (its routes, a
+     * provider, `bootstrap/app.php`): `'as' => 'image'` or `->name('image')` in the statement
+     * of an `imageLegacy()` call.
+     *
+     * @return list<string>
+     */
+    protected function legacyRoutesNamedImage(Site $site): array
+    {
+        $locations = [];
+        foreach ($site->files() as $file) {
+            $code = $file->code();
+            if (preg_match_all('/\bimageLegacy\s*\(/', $code, $calls, PREG_OFFSET_CAPTURE) === 0) {
+                continue;
+            }
+            foreach ($calls[0] as [, $offset]) {
+                $start = max((int) strrpos(substr($code, 0, $offset), ';'), (int) strrpos(substr($code, 0, $offset), '{'), (int) strrpos(substr($code, 0, $offset), '}'));
+                $end = strpos($code, ';', $offset);
+                $statement = substr($code, $start, ($end === false ? strlen($code) : $end) - $start);
+                if (preg_match('/[\'"]as[\'"]\s*=>\s*[\'"]image[\'"]|->name\s*\(\s*[\'"]image[\'"]\s*\)/', $statement, $name, PREG_OFFSET_CAPTURE) === 1) {
+                    $locations[] = $file->path.':'.(substr_count($code, "\n", 0, $start + $name[0][1]) + 1);
+                }
+            }
+        }
+
+        return $locations;
     }
 
     /**

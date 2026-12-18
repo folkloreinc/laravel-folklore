@@ -29,12 +29,12 @@ Decisions 0002 to 0004 and 0009 to 0012 come from the plan of 2.0 ([#56](https:/
 | [0021](0021-json-data-package.md) | JSON data moves to its own package | Accepted; open points settled with the extraction ("Since then") |
 | [0022](0022-page-fields.md) | The page fields: a registry of block types, and types of pages by resource | Accepted, amended by 0023 (blocks in the page's JSON) |
 | [0023](0023-blocks-in-the-page.md) | Blocks in the page's JSON, typed by a schema | Accepted |
-| [0024](0024-legacy-image-size-urls.md) | Upgraded sites keep the 1.x URLs of their image sizes | Accepted, amended by 0029 (the legacy mode is a step of the upgrade) |
+| [0024](0024-legacy-image-size-urls.md) | Upgraded sites keep the 1.x URLs of their image sizes | Accepted, amended by 0029 (proposed: the legacy mode is a step of the upgrade) |
 | [0025](0025-standard-resources.md) | Standard resources of the Panneau plugin, which sites extend | Accepted |
 | [0026](0026-blocks-in-other-models.md) | Blocks in the JSON of models other than pages | Proposed |
 | [0027](0027-duplicating-entities.md) | Duplicating entities, a capability of their repositories | Proposed |
 | [0028](0028-media-references-stay-in-the-medias-module.md) | Media references in JSON data stay in the medias module | Accepted |
-| [0029](0029-legacy-image-urls-are-a-step-of-the-upgrade.md) | Legacy image URLs are a step of the upgrade | Accepted |
+| [0029](0029-legacy-image-urls-are-a-step-of-the-upgrade.md) | Legacy image URLs are a step of the upgrade | Proposed |
 
 Template:
 

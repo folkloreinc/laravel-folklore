@@ -377,6 +377,46 @@ class UpgradeCheckTest extends TestCase
         ], $finding->locations);
     }
 
+    public function test_the_legacy_step_leaves_out_the_media_fields_that_hold_no_image()
+    {
+        config()->set('site.medias.image_urls', 'legacy');
+        config()->set('image.sizes', []);
+
+        $finding = $this->finding($this->checkFiles(new MediasCheck, [
+            'config/site.php' => "<?php\n\nreturn [\n    'medias' => [\n        'image_urls' => 'legacy',\n    ],\n];\n",
+            'routes/images.php' => "<?php\n\nRoute::image();\n",
+            'app/Models/Film.php' => "<?php\n\nclass Film extends Model\n{\n    public function jsonDataSchema()\n    {\n        return Json::object([\n            'video' => Json::media(),\n            'trailer_video' => Json::media()->translatable(),\n            'files' => Json::list(Json::media()),\n            'subtitles' => Json::map(Json::media()),\n            'poster' => Json::media(),\n            'gallery' => Json::object(['video' => Json::string(), 'cover' => Json::media()]),\n        ]);\n    }\n}\n",
+        ]), 'a step of the upgrade');
+
+        $this->assertEqualsCanonicalizing([
+            'config/site.php:5 (`legacy`)',
+            'app/Models/Film.php:12 (`Json::media()` without `transform: true`)',
+            'app/Models/Film.php:13 (`Json::media()` without `transform: true`)',
+        ], $finding->locations);
+    }
+
+    public function test_the_legacy_step_reads_grouped_uses_and_routes_named_image_outside_routes()
+    {
+        config()->set('site.medias.image_urls', 'legacy');
+        config()->set('image.sizes', []);
+
+        $finding = $this->finding($this->checkFiles(new MediasCheck, [
+            'config/site.php' => "<?php\n\nreturn [\n    'medias' => [\n        'image_urls' => 'legacy',\n    ],\n];\n",
+            'routes/images.php' => "<?php\n\nRoute::image();\n",
+            'app/Providers/RouteServiceProvider.php' => "<?php\n\nclass RouteServiceProvider\n{\n    public function boot()\n    {\n        Route::imageLegacy('{pattern}', [\n            'middleware' => [],\n            'as' => 'image',\n        ]);\n        Route::imageLegacy('{other}')->name('image');\n        Route::imageLegacy('{third}', ['as' => 'image.legacy']);\n    }\n}\n",
+            'app/Entities/Film.php' => "<?php\n\nnamespace App\\Entities;\n\nuse Folklore\\Entities\\{ImageSize, Image as ImageEntity};\n\nclass Film\n{\n    public function poster()\n    {\n        return new ImageEntity(\$this->data['poster']);\n    }\n}\n",
+            'app/Entities/Person.php' => "<?php\n\nnamespace App\\Entities;\n\nuse Folklore\\Entities\\{Image};\n\nclass Person\n{\n    public function photo()\n    {\n        return new Image(\$this->data['photo']);\n    }\n}\n",
+        ]), 'a step of the upgrade');
+
+        $this->assertEqualsCanonicalizing([
+            'config/site.php:5 (`legacy`)',
+            'app/Providers/RouteServiceProvider.php:9 (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)',
+            'app/Providers/RouteServiceProvider.php:11 (a route named `image`, the name of `Route::image()`: name the 1.x route `image.legacy`)',
+            'app/Entities/Film.php:11 (`new Image()`: `Image::fromValue()` reads the edits)',
+            'app/Entities/Person.php:11 (`new Image()`: `Image::fromValue()` reads the edits)',
+        ], $finding->locations);
+    }
+
     public function test_the_legacy_step_reports_sizes_read_as_presets_without_image_presets()
     {
         config()->set('site.medias.image_urls', 'legacy');
